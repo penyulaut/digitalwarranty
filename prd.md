@@ -1,0 +1,290 @@
+# Product Requirements Document (PRD)
+
+## Digital Warranty & Electronics Vault
+
+| Atribut | Detail |
+| :--- | :--- |
+| **Nama Produk** | Digital Warranty & Electronics Vault *(nama sementara)* |
+| **Versi Dokumen** | 1.2 (MVP - Decoupled Architecture, MongoDB) |
+| **Status** | Draft |
+| **Platform** | Web App (Responsive Desktop & Mobile) |
+| **Tech Stack Utama** | React.js (Vite), Express.js, TypeScript, Tailwind CSS, `shadcn/ui`, **MongoDB (Mongoose)** |
+
+---
+
+## 1. Latar Belakang & Tujuan
+
+### Masalah
+
+* Struk pembelian fisik (terutama kertas termal) mudah pudar, hilang, atau rusak sebelum masa garansi berakhir.
+* Pengguna sering lupa kapan masa garansi suatu barang elektronik habis atau di mana kartu garansi disimpan.
+* Sulit melacak total nilai aset elektronik, nomor seri, dan riwayat servis ketika terjadi kerusakan.
+
+### Tujuan Produk
+
+Menyediakan brankas digital terpusat bagi pengguna untuk mencatat data alat elektronik, menyimpan foto produk dan bukti pembelian/garansi secara aman, serta mendapatkan peringatan otomatis sebelum masa garansi kedaluwarsa.
+
+---
+
+## 2. Target Pengguna
+
+* **Individu / Rumah Tangga:** Ingin menyimpan arsip struk dan garansi untuk perangkat pribadi (laptop, smartphone, kulkas, AC, TV, dll.).
+* **Freelancer / Pekerja Kreatif:** Ingin mencatat inventaris alat kerja beserta nomor seri dan nilai asetnya.
+
+---
+
+## 3. Ruang Lingkup (Scope)
+
+### Termasuk dalam MVP (In-Scope)
+
+* Autentikasi pengguna berbasis JWT (daftar, masuk, keluar).
+* CRUD data aset elektronik.
+* Unggah multi-file (foto produk, struk pembelian, kartu garansi dalam format gambar/PDF).
+* Kalkulasi otomatis tanggal berakhir dan status garansi.
+* Pencarian, filter, dan pengurutan data.
+* Dashboard ringkasan aset dan status garansi.
+* Riwayat servis/klaim garansi dasar.
+* Notifikasi email pengingat otomatis H-30 dan H-7 sebelum garansi habis.
+
+### Di Luar MVP (Out-of-Scope / Fase Berikutnya)
+
+* Ekstraksi teks otomatis dari foto struk (*OCR*).
+* Aplikasi mobile native (iOS/Android).
+* Fitur berbagi aset antar anggota keluarga (*shared vault*).
+* Notifikasi via WhatsApp atau Push Notification.
+
+---
+
+## 4. Kebutuhan Fungsional (Functional Requirements)
+
+### FR-01: Autentikasi & Manajemen Akun
+
+* Pengguna dapat mendaftar dan masuk menggunakan email dan password.
+* Sistem menggunakan autentikasi berbasis JWT (HTTP-Only Cookie atau Bearer Token) dengan *hashing* password menggunakan `bcrypt`.
+* Setiap pengguna hanya dapat melihat, menambah, mengubah, dan menghapus data miliknya sendiri.
+
+### FR-02: Manajemen Aset Elektronik (CRUD)
+
+* Pengguna dapat menambahkan barang baru dengan atribut:
+  * **Wajib:** Nama barang, kategori, tanggal beli, durasi garansi (dalam bulan).
+  * **Opsional:** Merek, nomor model, nomor seri (SN), harga beli, nama toko/e-commerce, lokasi penyimpanan, catatan tambahan.
+* Sistem menghitung `warrantyExpiryDate` secara otomatis dari `purchaseDate + warrantyDurationMonths` (bisa melalui *Mongoose pre-save hook* atau di service layer).
+* Pengguna dapat mengedit dan menghapus data barang (penghapusan barang otomatis menghapus file lampiran terkait di storage).
+
+### FR-03: Manajemen Lampiran (Foto & Dokumen)
+
+* Satu barang dapat memiliki lebih dari satu lampiran yang dikategorikan sebagai:
+  * Foto Produk (`product_photo`)
+  * Struk/Nota Pembelian (`receipt`)
+  * Kartu Garansi (`warranty_card`)
+  * Lainnya (`other`)
+* Format yang didukung: JPG, PNG, WebP, dan PDF (batas ukuran maksimal 5 MB per file).
+* Gambar dikompresi di sisi klien (*client-side*) menggunakan `browser-image-compression` sebelum diunggah ke Express API.
+* Halaman detail barang menyediakan *lightbox/zoom* untuk membaca teks kecil pada struk serta tombol unduh file.
+
+### FR-04: Pelacakan Status Garansi
+
+Sistem menampilkan badge status secara dinamis berdasarkan sisa hari garansi:
+
+* **Aktif:** Sisa masa garansi lebih dari 30 hari.
+* **Hampir Habis:** Sisa masa garansi 1 hingga 30 hari.
+* **Kedaluwarsa:** Tanggal berakhir sudah lewat.
+
+### FR-05: Dashboard Ringkasan
+
+* Menampilkan kartu metrik: **Total Aset**, **Total Nilai Pembelian**, **Garansi Aktif**, dan **Hampir Habis** (menggunakan *MongoDB Aggregation Pipeline*).
+* Menampilkan daftar barang yang masa garansinya akan segera berakhir dan barang yang baru ditambahkan.
+
+### FR-06: Pencarian & Filter
+
+* Pencarian *real-time* berdasarkan nama barang, merek, model, atau nomor seri (memanfaatkan *Regex* atau *Text Index* MongoDB).
+* Filter berdasarkan kategori barang dan status garansi.
+
+### FR-07: Riwayat Servis & Klaim
+
+* Di halaman detail barang, pengguna dapat mencatat log perbaikan berisi: tanggal servis, deskripsi masalah/perbaikan, biaya, dan nama tempat servis.
+
+### FR-08: Pengingat Otomatis (Notifikasi)
+
+* *Cron job* di backend (`node-cron`) berjalan setiap pagi untuk mengecek `warrantyExpiryDate` dan mengirim email pengingat pada **H-30** dan **H-7** sebelum masa garansi berakhir.
+
+---
+
+## 5. Kebutuhan Non-Fungsional (Non-Functional Requirements)
+
+| Kategori | Spesifikasi |
+| :--- | :--- |
+| **Performa** | Waktu muat halaman utama kurang dari 2 detik; gambar dikompresi di sisi klien agar ukuran ideal di bawah 1 MB. |
+| **Keamanan** | Password di-hash dengan `bcrypt`, CORS dibatasi ke origin frontend, validasi MIME type di Multer, isolasi data per `userId` di setiap query. |
+| **Responsivitas** | Antarmuka nyaman digunakan di layar desktop maupun mobile (penting untuk langsung memotret struk dari ponsel). |
+| **Validasi** | Menggunakan **Zod** secara konsisten di frontend (React Hook Form) dan backend (Express middleware), diperkuat skema Mongoose. |
+
+---
+
+## 6. Arsitektur Teknis
+
+| Lapisan | Teknologi | Peran |
+| :--- | :--- | :--- |
+| **Frontend** | React.js (Vite) + TypeScript | Single Page Application (SPA) |
+| **Styling & UI** | Tailwind CSS + `shadcn/ui` | Komponen modern (Dialog, Table, Card, Form, Badge) |
+| **State & Fetching** | TanStack Query + Axios | Caching data, loading state, dan request ke API |
+| **Routing & Form** | React Router DOM + React Hook Form + Zod | Navigasi halaman & validasi form |
+| **Backend** | Express.js + TypeScript | REST API server |
+| **Database & ODM** | **MongoDB (Atlas / Lokal) + Mongoose** | Penyimpanan data NoSQL berbasis dokumen |
+| **File Upload** | Multer -> Cloud Storage (Cloudinary / S3 / Supabase Storage / Lokal) | Menangani upload foto produk, struk, dan PDF |
+| **Auth** | JWT (`jsonwebtoken` + `bcrypt`) | Autentikasi pengguna |
+| **Scheduler & Email** | `node-cron` + Resend / Nodemailer | Pengecekan otomatis garansi H-30 & H-7 |
+
+---
+
+## 7. Struktur Database (NoSQL / MongoDB)
+
+Karena menggunakan MongoDB, **lampiran (`attachments`)** dan **riwayat servis (`serviceLogs`)** di-*embed* langsung di dalam dokumen `electronics` sebagai *sub-document array*. Ini membuat query halaman detail barang dan penghapusan data jauh lebih cepat (cukup 1 query, tanpa *join*).
+
+### Collection: `users`
+
+* `_id` (`ObjectId`, Primary Key)
+* `name` (`String`, required)
+* `email` (`String`, required, unique, lowercase)
+* `passwordHash` (`String`, required)
+* `createdAt` (`Date`, timestamps)
+* `updatedAt` (`Date`, timestamps)
+
+### Collection: `electronics`
+
+* `_id` (`ObjectId`, Primary Key)
+* `userId` (`ObjectId`, ref: `'User'`, required, indexed)
+* `name` (`String`, required)
+* `category` (`String`, required, indexed)
+* `brand` (`String`, optional)
+* `modelNumber` (`String`, optional)
+* `serialNumber` (`String`, optional)
+* `purchaseDate` (`Date`, required)
+* `purchasePrice` (`Number`, optional)
+* `warrantyDurationMonths` (`Number`, required)
+* `warrantyExpiryDate` (`Date`, required, indexed)
+* `storeName` (`String`, optional)
+* `location` (`String`, optional)
+* `notes` (`String`, optional)
+* `attachments` (`Array of Sub-documents`):
+  * `_id` (`ObjectId`)
+  * `fileType` (`String`, enum: `'product_photo'`, `'receipt'`, `'warranty_card'`, `'other'`)
+  * `fileUrl` (`String`, required)
+  * `uploadedAt` (`Date`, default: `Date.now`)
+* `serviceLogs` (`Array of Sub-documents`):
+  * `_id` (`ObjectId`)
+  * `serviceDate` (`Date`, required)
+  * `description` (`String`, required)
+  * `cost` (`Number`, optional)
+  * `serviceCenter` (`String`, optional)
+* `createdAt` (`Date`, timestamps)
+* `updatedAt` (`Date`, timestamps)
+
+> **Catatan Index MongoDB:** Buat *compound text index* pada `name`, `brand`, `modelNumber`, dan `serialNumber` untuk pencarian cepat, serta *index* pada `{ userId: 1, warrantyExpiryDate: 1 }` untuk mempercepat dashboard dan cron job pengingat garansi.
+
+---
+
+## 8. Rancangan Endpoint REST API (Express.js)
+
+### Auth (`/api/auth`)
+
+* `POST /api/auth/register` — Daftar akun baru
+* `POST /api/auth/login` — Login & dapatkan JWT
+* `POST /api/auth/logout` — Logout (hapus cookie/token)
+* `GET /api/auth/me` — Ambil profil user yang sedang login
+
+### Electronics (`/api/electronics`)
+
+* `GET /api/electronics` — Ambil daftar barang (mendukung query `?search=&category=&status=active|expiring|expired`)
+* `GET /api/electronics/summary` — Statistik untuk dashboard (total aset, nilai pembelian, jumlah garansi aktif/hampir habis)
+* `GET /api/electronics/:id` — Ambil detail 1 barang beserta lampiran & riwayat servisnya
+* `POST /api/electronics` — Tambah barang baru (otomatis menghitung `warrantyExpiryDate`)
+* `PATCH /api/electronics/:id` — Edit data barang
+* `DELETE /api/electronics/:id` — Hapus barang beserta file lampirannya di storage
+
+### Attachments (`/api/electronics/:id/attachments`)
+
+* `POST /api/electronics/:id/attachments` — Upload multi-file (`multipart/form-data`) dengan field `fileType` (di-*push* ke array `attachments`)
+* `DELETE /api/electronics/:id/attachments/:attachmentId` — Hapus 1 lampiran tertentu (di-*pull* dari array `attachments` & hapus di storage)
+
+### Service Logs (`/api/electronics/:id/services`)
+
+* `POST /api/electronics/:id/services` — Tambah catatan riwayat servis/klaim (di-*push* ke array `serviceLogs`)
+* `DELETE /api/electronics/:id/services/:serviceId` — Hapus catatan servis (di-*pull* dari array `serviceLogs`)
+
+---
+
+## 9. Struktur Folder Proyek
+
+```text
+electronics-vault/
+├── client/                          # Frontend (React + Vite + TS)
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── ui/                  # Komponen dari shadcn/ui
+│   │   │   ├── electronics/         # Card barang, Form tambah/edit, Lightbox struk
+│   │   │   └── layout/              # Sidebar, Navbar, ProtectedRoute
+│   │   ├── pages/
+│   │   │   ├── Login.tsx
+│   │   │   ├── Register.tsx
+│   │   │   ├── Dashboard.tsx        # Ringkasan aset & garansi hampir habis
+│   │   │   ├── ElectronicsList.tsx  # Tabel/Grid + pencarian & filter
+│   │   │   └── ElectronicDetail.tsx # Detail, galeri foto, log servis
+│   │   ├── hooks/                   # Custom hooks (useElectronics, useAuth)
+│   │   ├── lib/                     # Konfigurasi Axios, helper format tanggal/rupiah
+│   │   ├── types/                   # Interface TypeScript
+│   │   ├── App.tsx
+│   │   └── main.tsx
+│   ├── tailwind.config.js
+│   └── package.json
+│
+└── server/                          # Backend (Express + TS)
+    ├── src/
+    │   ├── config/
+    │   │   ├── db.ts                # Koneksi MongoDB (Mongoose)
+    │   │   └── storage.ts           # Konfigurasi Cloudinary / S3 / Lokal
+    │   ├── models/                  # Mongoose Schema & Model
+    │   │   ├── user.model.ts
+    │   │   └── electronic.model.ts  # Termasuk sub-schema attachments & serviceLogs
+    │   ├── middlewares/
+    │   │   ├── auth.middleware.ts   # Verifikasi JWT
+    │   │   ├── upload.middleware.ts # Validasi tipe & ukuran file (max 5MB)
+    │   │   └── error.middleware.ts
+    │   ├── modules/
+    │   │   ├── auth/                # routes, controller, service
+    │   │   ├── electronics/         # routes, controller, service
+    │   │   ├── attachments/         # routes, controller, service
+    │   │   └── services/            # riwayat servis/klaim
+    │   ├── jobs/
+    │   │   └── warrantyCron.ts      # Cron job cek H-30 & H-7 setiap pagi
+    │   ├── utils/                   # Helper hitung tanggal kedaluwarsa & email
+    │   └── server.ts                # Entry point Express
+    ├── tsconfig.json
+    └── package.json
+```
+
+---
+
+## 10. User Stories Utama
+
+1. *Sebagai pengguna*, saya ingin mengunggah foto struk dan kartu garansi saat mencatat pembelian baru, sehingga saya tidak perlu menyimpan kertas fisiknya lagi.
+2. *Sebagai pengguna*, saya ingin melihat barang mana saja yang garansinya akan habis dalam 30 hari ke depan, sehingga saya bisa segera mengajukan klaim jika ada kendala.
+3. *Sebagai pengguna*, saya ingin mencari barang berdasarkan nomor seri atau merek, sehingga saya bisa cepat menemukan bukti pembelian saat diperlukan di pusat servis.
+4. *Sebagai pengguna*, saya ingin mencatat riwayat perbaikan suatu alat, sehingga saya tahu berapa total biaya yang sudah dikeluarkan dan kapan terakhir diperbaiki.
+
+---
+
+## 11. Metrik Keberhasilan (Success Metrics)
+
+* Pengguna dapat menyelesaikan pencatatan 1 barang baru beserta unggah foto struk dalam waktu kurang dari 2 menit.
+* 100% file lampiran berhasil diunggah, ditampilkan dengan jelas saat di-zoom, dan terhapus bersih ketika aset dihapus.
+* Notifikasi email H-30 dan H-7 terkirim tepat waktu tanpa duplikasi.
+
+---
+
+## 12. Roadmap Pengembangan
+
+1. **Fase 1 (Pondasi):** Setup monorepo (`client` & `server`), konfigurasi koneksi **MongoDB + Mongoose**, dan autentikasi JWT.
+2. **Fase 2 (Fitur Inti):** CRUD `electronics`, integrasi Multer & upload multi-file ke storage, serta kompresi gambar di frontend.
+3. **Fase 3 (UI/UX & Pelacakan):** Dashboard ringkasan dengan `shadcn/ui`, pencarian/filter, galeri *lightbox*, dan log riwayat servis.
+4. **Fase 4 (Otomatisasi & Ekstra):** Implementasi `node-cron` + email pengingat, serta potensi fitur *OCR* scan struk otomatis di versi berikutnya.
