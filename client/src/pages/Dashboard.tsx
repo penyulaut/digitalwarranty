@@ -35,6 +35,8 @@ import {
 import { assetFormSchema, serviceFormSchema } from '../lib/schemas'
 import { ElectronicDetail } from './ElectronicDetail'
 import { ElectronicsList } from './ElectronicsList'
+import { ServicesView } from './ServicesView'
+import { WarrantyView } from './WarrantyView'
 import type {
   Asset,
   Attachment,
@@ -124,6 +126,7 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
 
   const {
     assets,
+    allAssets,
     expiringAssets,
     summary,
     isLoading,
@@ -206,11 +209,12 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
   const localCurrentAsset = useMemo(() => {
     if (!dialogAssetId) return null
     return (
-      assets.find((asset) => asset.id === dialogAssetId)
+      allAssets.find((asset) => asset.id === dialogAssetId)
+      ?? assets.find((asset) => asset.id === dialogAssetId)
       ?? expiringAssets.find((asset) => asset.id === dialogAssetId)
       ?? null
     )
-  }, [assets, dialogAssetId, expiringAssets])
+  }, [allAssets, assets, dialogAssetId, expiringAssets])
 
   const currentAsset = localCurrentAsset
     ?? (deepLinkAsset?.id === dialogAssetId ? deepLinkAsset : null)
@@ -550,15 +554,6 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
         />
 
         <div className="content">
-          <section className="welcome">
-            <div>
-              <p className="eyebrow">{userDate}</p>
-              <h2>{greeting}, {firstName} <span aria-hidden="true">✦</span></h2>
-              <p>Ini ringkasan aset dan perlindungan garansi Anda.</p>
-            </div>
-            <div className="date-chip"><CalendarDays size={14} />{formatDate(dateOffset(0), { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-          </section>
-
           {error && (
             <section className="error-banner" role="alert">
               <CircleAlert size={16} />
@@ -570,55 +565,93 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
             </section>
           )}
 
-          <section className="metrics" aria-label="Ringkasan aset">
-            <MetricCard label="Total Aset" value={metrics.total.toString()} note="barang tersimpan" icon={Package} />
-            <MetricCard label="Total Nilai Pembelian" value={formatMoney(metrics.value)} note="akumulasi harga pembelian" icon={Wallet} />
-            <MetricCard label="Garansi Aktif" value={metrics.active.toString()} note="lebih dari 30 hari tersisa" icon={ShieldCheck} />
-            <MetricCard label="Hampir Habis" value={metrics.expiring.toString()} note="garansi ≤ 30 hari" icon={Timer} />
-          </section>
-
-          {view !== 'services' && (
-            <section className="notice">
-              <span className="notice-icon"><BellRing size={17} /></span>
-              <div className="notice-copy">
-                <strong>{sortedExpiring.length ? `${sortedExpiring.length} garansi akan segera berakhir` : 'Semua garansi dalam kondisi baik'}</strong>
-                <span>
-                  {sortedExpiring.length
-                    ? `${sortedExpiring[0].name} berakhir dalam ${warrantyStatus(sortedExpiring[0]).days} hari. Pastikan bukti pembelian Anda tersimpan.`
-                    : 'Belum ada barang dengan masa garansi yang akan habis dalam 30 hari.'}
-                </span>
+          {view === 'warranty' ? (
+            isLoading ? (
+              <div className="loading-state" role="status" aria-live="polite">
+                <Loader2 size={20} className="spin" />
+                <span>Memuat jadwal garansi dari server...</span>
               </div>
-              <button className="text-link notice-link" type="button" onClick={() => changeView('warranty')}>
-                Lihat semua <ArrowRight size={14} />
-              </button>
-            </section>
-          )}
-
-          {isLoading ? (
-            <div className="loading-state" role="status" aria-live="polite">
-              <Loader2 size={20} className="spin" />
-              <span>Memuat data aset dari server...</span>
-            </div>
+            ) : (
+              <WarrantyView
+                assets={allAssets}
+                search={search}
+                onSearchChange={setSearch}
+                onOpenAsset={(asset) => openDetail(asset.id)}
+              />
+            )
+          ) : view === 'services' ? (
+            isLoading ? (
+              <div className="loading-state" role="status" aria-live="polite">
+                <Loader2 size={20} className="spin" />
+                <span>Memuat riwayat servis dari server...</span>
+              </div>
+            ) : (
+              <ServicesView
+                assets={allAssets}
+                search={search}
+                isBusy={isMutating}
+                onSearchChange={setSearch}
+                onOpenAsset={(asset) => openDetail(asset.id)}
+                onRemoveService={handleRemoveService}
+              />
+            )
           ) : (
-            <ElectronicsList
-              view={view}
-              heading={heading}
-              subtitle={subtitle}
-              assets={visibleAssets}
-              totalAssets={metrics.total}
-              search={search}
-              categoryFilter={categoryFilter}
-              statusFilter={view === 'warranty' ? 'expiring' : statusFilter}
-              sortNewest={sortNewest}
-              onSearchChange={setSearch}
-              onCategoryChange={setCategoryFilter}
-              onStatusChange={(next) => {
-                setStatusFilter(next)
-                if (view === 'warranty' && next !== 'expiring') setView('dashboard')
-              }}
-              onSortChange={() => setSortNewest((current) => !current)}
-              onOpenAsset={(asset) => openDetail(asset.id)}
-            />
+            <>
+              <section className="welcome">
+                <div>
+                  <p className="eyebrow">{userDate}</p>
+                  <h2>{greeting}, {firstName} <span aria-hidden="true">✦</span></h2>
+                  <p>Ini ringkasan aset dan perlindungan garansi Anda.</p>
+                </div>
+                <div className="date-chip"><CalendarDays size={14} />{formatDate(dateOffset(0), { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+              </section>
+
+              <section className="metrics" aria-label="Ringkasan aset">
+                <MetricCard label="Total Aset" value={metrics.total.toString()} note="barang tersimpan" icon={Package} />
+                <MetricCard label="Total Nilai Pembelian" value={formatMoney(metrics.value)} note="akumulasi harga pembelian" icon={Wallet} />
+                <MetricCard label="Garansi Aktif" value={metrics.active.toString()} note="lebih dari 30 hari tersisa" icon={ShieldCheck} />
+                <MetricCard label="Hampir Habis" value={metrics.expiring.toString()} note="garansi ≤ 30 hari" icon={Timer} />
+              </section>
+
+              <section className="notice">
+                <span className="notice-icon"><BellRing size={17} /></span>
+                <div className="notice-copy">
+                  <strong>{sortedExpiring.length ? `${sortedExpiring.length} garansi akan segera berakhir` : 'Semua garansi dalam kondisi baik'}</strong>
+                  <span>
+                    {sortedExpiring.length
+                      ? `${sortedExpiring[0].name} berakhir dalam ${warrantyStatus(sortedExpiring[0]).days} hari. Pastikan bukti pembelian Anda tersimpan.`
+                      : 'Belum ada barang dengan masa garansi yang akan habis dalam 30 hari.'}
+                  </span>
+                </div>
+                <button className="text-link notice-link" type="button" onClick={() => changeView('warranty')}>
+                  Lihat semua <ArrowRight size={14} />
+                </button>
+              </section>
+
+              {isLoading ? (
+                <div className="loading-state" role="status" aria-live="polite">
+                  <Loader2 size={20} className="spin" />
+                  <span>Memuat data aset dari server...</span>
+                </div>
+              ) : (
+                <ElectronicsList
+                  view={view}
+                  heading={heading}
+                  subtitle={subtitle}
+                  assets={visibleAssets}
+                  totalAssets={metrics.total}
+                  search={search}
+                  categoryFilter={categoryFilter}
+                  statusFilter={statusFilter}
+                  sortNewest={sortNewest}
+                  onSearchChange={setSearch}
+                  onCategoryChange={setCategoryFilter}
+                  onStatusChange={setStatusFilter}
+                  onSortChange={() => setSortNewest((current) => !current)}
+                  onOpenAsset={(asset) => openDetail(asset.id)}
+                />
+              )}
+            </>
           )}
         </div>
       </main>

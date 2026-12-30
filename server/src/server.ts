@@ -1,7 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import { toNodeHandler } from "better-auth/node";
-import { auth } from "./config/auth";
+import { allowedOrigins, auth } from "./config/auth";
 import { connectDB, disconnectDB } from "./config/db";
 import { errorHandler } from "./middlewares/error.middleware";
 import { startWarrantyCron } from "./jobs/warrantyCron";
@@ -9,13 +9,14 @@ import { electronicsRoutes } from "./modules/electronics/electronicsRoutes";
 import { ocrRoutes } from "./modules/ocr/ocrRoutes";
 
 const app = express();
-const clientOrigin = (process.env.CLIENT_URL ?? "http://localhost:5173").replace(/\/$/, "");
+const allowedOriginSet = new Set(allowedOrigins);
 const port = Number(process.env.PORT ?? 5000);
 
 app.disable("x-powered-by");
 app.use((request, response, next) => {
   const origin = request.headers.origin;
-  if (origin === clientOrigin) {
+  const isAllowedOrigin = typeof origin === "string" && allowedOriginSet.has(origin);
+  if (isAllowedOrigin) {
     response.setHeader("Access-Control-Allow-Origin", origin);
     response.setHeader("Access-Control-Allow-Credentials", "true");
     response.setHeader("Vary", "Origin");
@@ -23,10 +24,15 @@ app.use((request, response, next) => {
     response.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
   }
   if (request.method === "OPTIONS") {
-    response.sendStatus(origin === clientOrigin ? 204 : 403);
+    response.sendStatus(isAllowedOrigin ? 204 : 403);
     return;
   }
   next();
+});
+
+// Ensure MongoDB is connected on serverless cold starts (cached on warm invocations).
+app.use((_request, _response, next) => {
+  connectDB().then(() => next(), next);
 });
 
 const authHandler = toNodeHandler(auth);
@@ -43,7 +49,9 @@ app.use(errorHandler);
 
 async function start() {
   await connectDB();
-  await startWarrantyCron();
+  if (!process.env.VERCEL) {
+    await startWarrantyCron();
+  }
   const server = app.listen(port, () => {
     console.log(`Server listening on port ${port}.`);
   });
@@ -57,8 +65,12 @@ async function start() {
   process.once("SIGTERM", shutdown);
 }
 
-start().catch((error: unknown) => {
-  console.error("Server startup failed:", error);
-  process.exitCode = 1;
-});
+if (!process.env.VERCEL) {
+  start().catch((error: unknown) => {
+    console.error("Server startup failed:", error);
+    process.exitCode = 1;
+  });
+}
+
+export default app;
 

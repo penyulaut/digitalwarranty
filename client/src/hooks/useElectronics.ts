@@ -12,6 +12,10 @@ export function useElectronics(filters: ElectronicsFilters = {}) {
     queryKey: ["electronics", "list", filters],
     queryFn: () => electronicsApi.list(filters),
   });
+  const allAssetsQuery = useQuery({
+    queryKey: ["electronics", "all"],
+    queryFn: () => electronicsApi.list(),
+  });
   const expiringQuery = useQuery({
     queryKey: ["electronics", "expiring"],
     queryFn: () => electronicsApi.list({ status: "expiring" }),
@@ -71,14 +75,16 @@ export function useElectronics(filters: ElectronicsFilters = {}) {
 
   return {
     assets: assetsQuery.data ?? [],
+    allAssets: allAssetsQuery.data ?? [],
     expiringAssets: expiringQuery.data ?? [],
     summary: summaryQuery.data,
-    isLoading: assetsQuery.isPending || summaryQuery.isPending,
+    isLoading: assetsQuery.isPending || summaryQuery.isPending || allAssetsQuery.isPending,
     isFetching: assetsQuery.isFetching || summaryQuery.isFetching,
-    error: assetsQuery.error ?? summaryQuery.error ?? expiringQuery.error,
+    error: assetsQuery.error ?? summaryQuery.error ?? expiringQuery.error ?? allAssetsQuery.error,
     refetch: () =>
       Promise.all([
         assetsQuery.refetch(),
+        allAssetsQuery.refetch(),
         expiringQuery.refetch(),
         summaryQuery.refetch(),
       ]),

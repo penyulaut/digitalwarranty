@@ -14,11 +14,26 @@ const mongoUri: string = rawMongoUri;
 const mongoClient = new MongoClient(mongoUri);
 export const db = mongoClient.db();
 
+let connectionPromise: Promise<void> | null = null;
+
 export async function connectDB() {
-  await Promise.all([mongoClient.connect(), mongoose.connect(mongoUri)]);
-  console.log("MongoDB connected successfully.");
+  if (!connectionPromise) {
+    connectionPromise = Promise.all([
+      mongoClient.connect(),
+      mongoose.connect(mongoUri),
+    ])
+      .then(() => {
+        console.log("MongoDB connected successfully.");
+      })
+      .catch((error) => {
+        connectionPromise = null;
+        throw error;
+      });
+  }
+  await connectionPromise;
 }
 
 export async function disconnectDB() {
+  connectionPromise = null;
   await Promise.all([mongoose.disconnect(), mongoClient.close()]);
 }

@@ -1,6 +1,7 @@
 import type { IElectronic } from "../../models/electronicsModel";
 
 function getApiBaseUrl() {
+  if (process.env.VERCEL) return "";
   return (process.env.BETTER_AUTH_URL ?? "").replace(/\/$/, "");
 }
 
