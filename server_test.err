@@ -1,0 +1,49 @@
+◇ injected env (0) from .env
+2026-12-30T01:32:37.792Z ERROR [Better Auth]: Could not create the MongoDB index "user_email_uidx" on user.email (MongoTopologyClosedError). It is not retried until the application restarts.
+2026-12-30T01:32:37.800Z ERROR [Better Auth]: Could not create the MongoDB index "session_token_uidx" on session.token (MongoTopologyClosedError). It is not retried until the application restarts.
+2026-12-30T01:32:37.801Z ERROR [Better Auth]: Could not create the MongoDB index "session_userId_idx" on session.userId (MongoTopologyClosedError). It is not retried until the application restarts.
+2026-12-30T01:32:37.802Z ERROR [Better Auth]: Could not create the MongoDB index "account_userId_idx" on account.userId (MongoTopologyClosedError). It is not retried until the application restarts.
+2026-12-30T01:32:37.802Z ERROR [Better Auth]: Could not create the MongoDB index "verification_identifier_idx" on verification.identifier (MongoTopologyClosedError). It is not retried until the application restarts.
+Server startup failed: MongoServerSelectionError: connect ECONNREFUSED ::1:27017, connect ETIMEDOUT 127.0.0.1:27017
+    at Topology.selectServer (D:\My project\Belajar React\digitalwarranty\server\node_modules\mongodb\src\sdam\topology.ts:646:30)
+    at runNextTicks (node:internal/process/task_queues:65:5)
+    at listOnTimeout (node:internal/timers:549:9)
+    at process.processTimers (node:internal/timers:523:7)
+    at async Topology._connect (D:\My project\Belajar React\digitalwarranty\server\node_modules\mongodb\src\sdam\topology.ts:474:22)
+    at async Topology.connect (D:\My project\Belajar React\digitalwarranty\server\node_modules\mongodb\src\sdam\topology.ts:410:7)
+    at async topologyConnect (D:\My project\Belajar React\digitalwarranty\server\node_modules\mongodb\src\mongo_client.ts:734:9)
+    at async MongoClient._connect (D:\My project\Belajar React\digitalwarranty\server\node_modules\mongodb\src\mongo_client.ts:746:7)
+    at async MongoClient.connect (D:\My project\Belajar React\digitalwarranty\server\node_modules\mongodb\src\mongo_client.ts:658:7)
+    at async Promise.all (index 0) {
+  errorLabelSet: Set(0) {},
+  reason: TopologyDescription {
+    type: 'Unknown',
+    servers: Map(1) { 'localhost:27017' => [ServerDescription] },
+    stale: false,
+    compatible: true,
+    heartbeatFrequencyMS: 10000,
+    localThresholdMS: 15,
+    setName: null,
+    maxElectionId: null,
+    maxSetVersion: null,
+    commonWireVersion: 0,
+    logicalSessionTimeoutMinutes: null
+  },
+  code: undefined,
+  [cause]: MongoNetworkError: connect ECONNREFUSED ::1:27017, connect ETIMEDOUT 127.0.0.1:27017
+      at Socket.<anonymous> (D:\My project\Belajar React\digitalwarranty\server\node_modules\mongodb\src\cmap\connect.ts:430:16)
+      at Object.onceWrapper (node:events:633:26)
+      at Socket.emit (node:events:518:28)
+      at emitErrorNT (node:internal/streams/destroy:170:8)
+      at emitErrorCloseNT (node:internal/streams/destroy:129:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    errorLabelSet: Set(3) { 'SystemOverloadedError', 'RetryableError', 'ResetPool' },
+    beforeHandshake: false,
+    [cause]: AggregateError [ECONNREFUSED]: 
+        at internalConnectMultiple (node:net:1134:18)
+        at afterConnectMultiple (node:net:1715:7) {
+      code: 'ECONNREFUSED',
+      [errors]: [Array]
+    }
+  }
+}

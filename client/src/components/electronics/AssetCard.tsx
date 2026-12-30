@@ -1,10 +1,12 @@
 import { ArrowUpRight, MapPin, Paperclip } from 'lucide-react'
-import { categoryArt, categoryIcons, warrantyStatus } from '../../lib/electronics'
+import { categoryArt, categoryIcons, isImageAttachment, warrantyStatus } from '../../lib/electronics'
 import type { Asset, WarrantyState } from '../../types/electronics'
 
 export function AssetCard({ asset, onOpen }: { asset: Asset; onOpen: () => void }) {
   const status = warrantyStatus(asset)
-  const photo = asset.attachments.find((attachment) => attachment.file_type === 'product_photo' && attachment.url?.startsWith('data:image'))
+  const photo = asset.attachments.find(
+    (attachment) => attachment.file_type === 'product_photo' && isImageAttachment(attachment),
+  )
   const Icon = categoryIcons[asset.category]
   const art = categoryArt[asset.category]
   const progress = status.days < 0

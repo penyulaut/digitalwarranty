@@ -6,6 +6,7 @@ import type { Asset, AttachmentType, DraftAttachment } from '../../types/electro
 interface AssetFormProps {
   asset?: Asset
   files?: DraftAttachment[]
+  isSubmitting?: boolean
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   onFiles?: (type: AttachmentType, files: FileList | File[]) => void
   onRemoveFile?: (id: string) => void
@@ -15,6 +16,7 @@ interface AssetFormProps {
 export function AssetForm({
   asset,
   files = [],
+  isSubmitting = false,
   onSubmit,
   onFiles,
   onRemoveFile,
@@ -99,10 +101,10 @@ export function AssetForm({
       <footer className="modal-footer">
         <span className="field-hint"><span className="required-mark">*</span> Wajib diisi</span>
         <div className="footer-right">
-          <button className="button button-secondary" type="button" onClick={onCancel}>Batal</button>
-          <button className="button button-primary" type="submit">
+          <button className="button button-secondary" type="button" onClick={onCancel} disabled={isSubmitting}>Batal</button>
+          <button className="button button-primary" type="submit" disabled={isSubmitting}>
             {asset ? <Check size={15} /> : <Plus size={15} />}
-            {asset ? 'Simpan perubahan' : 'Simpan barang'}
+            {isSubmitting ? 'Menyimpan...' : asset ? 'Simpan perubahan' : 'Simpan barang'}
           </button>
         </div>
       </footer>

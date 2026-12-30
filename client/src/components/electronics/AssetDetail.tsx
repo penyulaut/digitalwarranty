@@ -1,8 +1,9 @@
-import type { FormEvent, ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
   Download,
   FileCheck2,
   FileText,
+  FileUp,
   Image as ImageIcon,
   Pencil,
   Plus,
@@ -21,12 +22,16 @@ import {
   dateOffset,
   formatDate,
   formatMoney,
+  isImageAttachment,
   warrantyStatus,
+  withDownloadParam,
 } from "../../lib/electronics";
 import type {
   Asset,
   Attachment,
+  AttachmentType,
   DetailTab,
+  ServiceLog,
   WarrantyState,
 } from "../../types/electronics";
 
@@ -83,10 +88,13 @@ export function AssetDetailContent({
   filter,
   onFilterChange,
   onOpenAttachment,
+  onUploadAttachments,
   onRemoveAttachment,
   onAddService,
+  onRemoveService,
   onEdit,
   onDelete,
+  isBusy = false,
 }: {
   asset: Asset;
   tab: DetailTab;
@@ -94,18 +102,21 @@ export function AssetDetailContent({
   filter: string;
   onFilterChange: (filter: string) => void;
   onOpenAttachment: (attachment: Attachment) => void;
+  onUploadAttachments: (type: AttachmentType, files: FileList | File[]) => void;
   onRemoveAttachment: (attachment: Attachment) => void;
   onAddService: (event: FormEvent<HTMLFormElement>) => void;
+  onRemoveService: (service: ServiceLog) => void;
   onEdit: () => void;
   onDelete: () => void;
+  isBusy?: boolean;
 }) {
+  const [uploadType, setUploadType] = useState<AttachmentType>("receipt");
   const status = warrantyStatus(asset);
   const Icon = categoryIcons[asset.category];
   const art = categoryArt[asset.category];
   const productPhoto = asset.attachments.find(
     (attachment) =>
-      attachment.file_type === "product_photo" &&
-      attachment.url?.startsWith("data:image"),
+      attachment.file_type === "product_photo" && isImageAttachment(attachment),
   );
   const filteredAttachments =
     filter === "all"
@@ -228,6 +239,37 @@ export function AssetDetailContent({
             </div>
             {tab === "attachments" ? (
               <>
+                <div className="detail-upload-bar">
+                  <select
+                    className="filter-select"
+                    aria-label="Jenis lampiran baru"
+                    value={uploadType}
+                    onChange={(event) => setUploadType(event.target.value as AttachmentType)}
+                    disabled={isBusy}
+                  >
+                    {Object.entries(attachmentLabels).map(([type, label]) => (
+                      <option key={type} value={type}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  <label className={`button button-secondary upload-trigger${isBusy ? " disabled" : ""}`}>
+                    <FileUp size={14} />
+                    <span>Tambah lampiran</span>
+                    <input
+                      type="file"
+                      multiple
+                      disabled={isBusy}
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      onChange={(event) => {
+                        if (event.target.files?.length) {
+                          onUploadAttachments(uploadType, event.target.files);
+                        }
+                        event.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
                 <div className="attachment-filter">
                   <select
                     className="filter-select"
@@ -255,8 +297,8 @@ export function AssetDetailContent({
                           aria-label={`Buka ${attachment.name}`}
                         >
                           <span className="attachment-image">
-                            {attachment.url?.startsWith("data:image") ? (
-                              <img src={attachment.url} alt="" />
+                            {isImageAttachment(attachment) ? (
+                              <img src={attachment.url ?? ""} alt={attachment.name} />
                             ) : attachment.mime_type === "application/pdf" ? (
                               <FileText size={24} />
                             ) : (
@@ -271,6 +313,7 @@ export function AssetDetailContent({
                         <button
                           className="remove-attachment"
                           type="button"
+                          disabled={isBusy}
                           aria-label={`Hapus lampiran ${attachment.name}`}
                           onClick={() => onRemoveAttachment(attachment)}
                         >
@@ -303,9 +346,21 @@ export function AssetDetailContent({
                             </p>
                           )}
                         </div>
-                        <span className="service-date">
-                          {formatDate(service.service_date)}
-                        </span>
+                        <div className="service-meta">
+                          <span className="service-date">
+                            {formatDate(service.service_date)}
+                          </span>
+                          <button
+                            className="remove-service"
+                            type="button"
+                            disabled={isBusy}
+                            aria-label={`Hapus riwayat servis ${service.description}`}
+                            title="Hapus riwayat"
+                            onClick={() => onRemoveService(service)}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
                       </article>
                     ))
                   ) : (
@@ -409,7 +464,7 @@ export function Lightbox({
   onZoom: (amount: number) => void;
   onClose: () => void;
 }) {
-  const isImage = attachment.url?.startsWith("data:image");
+  const isImage = isImageAttachment(attachment);
   const canDownload = Boolean(attachment.url);
   return (
     <div
@@ -440,7 +495,7 @@ export function Lightbox({
         )}
         {canDownload && (
           <a
-            href={attachment.url ?? undefined}
+            href={attachment.url ? withDownloadParam(attachment.url) : undefined}
             download={attachment.name}
             aria-label="Unduh lampiran"
           >
@@ -469,7 +524,7 @@ export function Lightbox({
           <FileText size={42} />
           <strong>{attachment.name}</strong>
           <span>
-            {attachmentLabels[attachment.file_type]} · Pratinjau dokumen contoh
+            {attachmentLabels[attachment.file_type]} · Pratinjau tidak tersedia
           </span>
         </div>
       )}

@@ -1,20 +1,62 @@
+import "dotenv/config";
 import express from "express";
-import dotenv from "dotenv";
-import connectDB from "./config/db";
-import { electronicsRoutes } from "./modules/electronics/electronicsRoutes";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./config/auth";
+import { connectDB, disconnectDB } from "./config/db";
+import { errorHandler } from "./middlewares/error.middleware";
+import { startWarrantyCron } from "./jobs/warrantyCron";
+import { electronicsRoutes } from "./modules/electronics/electronicsRoutes";
 
-dotenv.config();
 const app = express();
-const PORT = process.env.PORT;
+const clientOrigin = (process.env.CLIENT_URL ?? "http://localhost:5173").replace(/\/$/, "");
+const port = Number(process.env.PORT ?? 5000);
 
-app.use("/api/auth", toNodeHandler(auth));
-app.use(express.json());
+app.disable("x-powered-by");
+app.use((request, response, next) => {
+  const origin = request.headers.origin;
+  if (origin === clientOrigin) {
+    response.setHeader("Access-Control-Allow-Origin", origin);
+    response.setHeader("Access-Control-Allow-Credentials", "true");
+    response.setHeader("Vary", "Origin");
+    response.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    response.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
+  }
+  if (request.method === "OPTIONS") {
+    response.sendStatus(origin === clientOrigin ? 204 : 403);
+    return;
+  }
+  next();
+});
+
+const authHandler = toNodeHandler(auth);
+app.all("/api/auth", authHandler);
+app.all("/api/auth/*splat", authHandler);
+app.use(express.json({ limit: "1mb" }));
+app.get("/api/health", (_request, response) => response.json({ status: "ok" }));
 app.use("/api/electronics", electronicsRoutes);
+app.use((_request, response) => {
+  response.status(404).json({ message: "Endpoint tidak ditemukan." });
+});
+app.use(errorHandler);
 
-const server = app.listen(PORT, () => {
-  connectDB();
-  console.log(`Server is running on port ${PORT}`);
+async function start() {
+  await connectDB();
+  await startWarrantyCron();
+  const server = app.listen(port, () => {
+    console.log(`Server listening on port ${port}.`);
+  });
+
+  const shutdown = () => {
+    server.close(() => {
+      void disconnectDB().then(() => process.exit(0));
+    });
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+}
+
+start().catch((error: unknown) => {
+  console.error("Server startup failed:", error);
+  process.exitCode = 1;
 });
 

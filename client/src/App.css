@@ -1642,6 +1642,224 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+.auth-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px;
+  color: #0f172a;
+  background: radial-gradient(circle at top left, #eef2ff 0%, #f8fafc 45%, #f1f5f9 100%);
+}
+
+.auth-card {
+  width: min(420px, 100%);
+  padding: 32px 28px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 20px 55px rgb(15 23 42 / 8%);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 24px;
+}
+
+.auth-brand strong {
+  display: block;
+  font-size: 15px;
+  letter-spacing: -0.3px;
+}
+
+.auth-brand small {
+  display: block;
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.auth-card h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.5px;
+}
+
+.auth-subtitle {
+  margin: 8px 0 20px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.auth-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  background: #fef2f2;
+  font-size: 12px;
+}
+
+.auth-error svg {
+  flex: none;
+}
+
+.auth-form {
+  display: grid;
+  gap: 14px;
+}
+
+.auth-form .field label {
+  font-size: 12px;
+}
+
+.auth-form .field input {
+  min-height: 40px;
+  font-size: 13px;
+}
+
+.auth-submit {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.auth-switch {
+  margin: 18px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  text-align: center;
+}
+
+.auth-loading {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  color: #475569;
+  font-size: 13px;
+}
+
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 11px 14px;
+  color: var(--red);
+  border: 1px solid color-mix(in srgb, var(--red) 25%, var(--border));
+  border-radius: 10px;
+  background: var(--red-bg);
+  font-size: 12px;
+}
+
+.error-banner span {
+  flex: 1;
+}
+
+.loading-state {
+  display: flex;
+  min-height: 200px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+.detail-upload-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.detail-upload-bar .filter-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.upload-trigger {
+  position: relative;
+  overflow: hidden;
+  min-height: 33px;
+  padding: 0 11px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.upload-trigger input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.upload-trigger.disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.service-meta {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+
+.remove-service {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  color: var(--muted);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.remove-service:hover {
+  color: var(--red);
+  background: var(--red-bg);
+}
+
+.profile-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.button:disabled,
+.icon-button:disabled,
+.remove-attachment:disabled,
+.remove-service:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 @media (max-width: 1100px) {
   .asset-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1901,9 +2119,12 @@
     grid-template-columns: 30px 1fr;
   }
 
-  .service-entry .service-date {
+  .service-entry .service-meta {
     grid-column: 2;
     grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .service-entry-copy {

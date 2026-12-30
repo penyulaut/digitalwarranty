@@ -1,19 +1,101 @@
-import { useCallback, useState } from 'react'
-import { ASSET_STORAGE_KEY, loadAssets } from '../lib/electronics'
-import type { Asset } from '../types/electronics'
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { electronicsApi, type ElectronicsFilters } from "../lib/electronics-api";
+import type {
+  AssetValues,
+  AttachmentType,
+  ServiceLog,
+} from "../types/electronics";
 
-export function useElectronics(onPersistenceError: (message: string) => void) {
-  const [assets, setAssets] = useState<Asset[]>(loadAssets)
+export function useElectronics(filters: ElectronicsFilters = {}) {
+  const queryClient = useQueryClient();
+  const assetsQuery = useQuery({
+    queryKey: ["electronics", "list", filters],
+    queryFn: () => electronicsApi.list(filters),
+  });
+  const expiringQuery = useQuery({
+    queryKey: ["electronics", "expiring"],
+    queryFn: () => electronicsApi.list({ status: "expiring" }),
+  });
+  const summaryQuery = useQuery({
+    queryKey: ["electronics", "summary"],
+    queryFn: electronicsApi.summary,
+  });
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["electronics"] });
 
-  const updateAssets = useCallback((nextAssets: Asset[]) => {
-    try {
-      localStorage.setItem(ASSET_STORAGE_KEY, JSON.stringify(nextAssets))
-    } catch (error) {
-      console.error('Gagal menyimpan aset ke penyimpanan lokal:', error)
-      onPersistenceError('Data gagal disimpan. Ruang penyimpanan browser mungkin penuh.')
-    }
-    setAssets(nextAssets)
-  }, [onPersistenceError])
+  const create = useMutation({
+    mutationFn: electronicsApi.create,
+    onSuccess: invalidate,
+  });
+  const update = useMutation({
+    mutationFn: ({ id, values }: { id: string; values: AssetValues }) =>
+      electronicsApi.update(id, values),
+    onSuccess: invalidate,
+  });
+  const remove = useMutation({
+    mutationFn: electronicsApi.remove,
+    onSuccess: invalidate,
+  });
+  const upload = useMutation({
+    mutationFn: ({
+      id,
+      type,
+      files,
+    }: {
+      id: string;
+      type: AttachmentType;
+      files: File[];
+    }) => electronicsApi.uploadAttachments(id, type, files),
+    onSuccess: invalidate,
+  });
+  const removeAttachment = useMutation({
+    mutationFn: ({ assetId, attachmentId }: { assetId: string; attachmentId: string }) =>
+      electronicsApi.removeAttachment(assetId, attachmentId),
+    onSuccess: invalidate,
+  });
+  const addService = useMutation({
+    mutationFn: ({
+      assetId,
+      service,
+    }: {
+      assetId: string;
+      service: Omit<ServiceLog, "id">;
+    }) => electronicsApi.addService(assetId, service),
+    onSuccess: invalidate,
+  });
+  const removeService = useMutation({
+    mutationFn: ({ assetId, serviceId }: { assetId: string; serviceId: string }) =>
+      electronicsApi.removeService(assetId, serviceId),
+    onSuccess: invalidate,
+  });
 
-  return { assets, updateAssets }
+  return {
+    assets: assetsQuery.data ?? [],
+    expiringAssets: expiringQuery.data ?? [],
+    summary: summaryQuery.data,
+    isLoading: assetsQuery.isPending || summaryQuery.isPending,
+    isFetching: assetsQuery.isFetching || summaryQuery.isFetching,
+    error: assetsQuery.error ?? summaryQuery.error ?? expiringQuery.error,
+    refetch: () =>
+      Promise.all([
+        assetsQuery.refetch(),
+        expiringQuery.refetch(),
+        summaryQuery.refetch(),
+      ]),
+    createAsset: create.mutateAsync,
+    updateAsset: update.mutateAsync,
+    deleteAsset: remove.mutateAsync,
+    uploadAttachments: upload.mutateAsync,
+    removeAttachment: removeAttachment.mutateAsync,
+    addService: addService.mutateAsync,
+    removeService: removeService.mutateAsync,
+    isMutating:
+      create.isPending ||
+      update.isPending ||
+      remove.isPending ||
+      upload.isPending ||
+      removeAttachment.isPending ||
+      addService.isPending ||
+      removeService.isPending,
+  };
 }

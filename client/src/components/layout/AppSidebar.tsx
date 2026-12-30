@@ -1,27 +1,34 @@
 import {
   LayoutDashboard,
-  MoreHorizontal,
+  LogOut,
   ShieldAlert,
   ShieldCheck,
   Wrench,
   type LucideIcon,
 } from 'lucide-react'
+import { getInitials } from '../../lib/electronics'
 import type { View } from '../../types/electronics'
 
 interface AppSidebarProps {
   view: View
   expiringCount: number
   mobileNavOpen: boolean
+  userName: string
+  userEmail: string
   onViewChange: (view: View) => void
   onCloseMobileNav: () => void
+  onSignOut: () => void
 }
 
 export function AppSidebar({
   view,
   expiringCount,
   mobileNavOpen,
+  userName,
+  userEmail,
   onViewChange,
   onCloseMobileNav,
+  onSignOut,
 }: AppSidebarProps) {
   function navigate(nextView: View) {
     onViewChange(nextView)
@@ -51,16 +58,20 @@ export function AppSidebar({
           </NavButton>
         </nav>
         <div className="sidebar-spacer" />
-        {/* <div className="storage-card">
-          <div className="storage-top"><span>Penyimpanan</span><strong>—</strong></div>
-          <p>Penyimpanan lokal browser</p>
-          <div className="storage-line"><span /></div>
-        </div> */}
         <div className="profile">
-          <span className="avatar">AP</span>
-          <span className="profile-copy"><strong>Ayu Pratama</strong><small>Mode frontend lokal</small></span>
-          <button className="icon-button profile-menu" type="button" aria-label="Menu akun (belum tersedia)">
-            <MoreHorizontal size={17} />
+          <span className="avatar">{getInitials(userName)}</span>
+          <span className="profile-copy">
+            <strong>{userName}</strong>
+            <small title={userEmail}>{userEmail}</small>
+          </span>
+          <button
+            className="icon-button profile-menu"
+            type="button"
+            aria-label="Keluar dari akun"
+            title="Keluar"
+            onClick={onSignOut}
+          >
+            <LogOut size={15} />
           </button>
         </div>
       </aside>

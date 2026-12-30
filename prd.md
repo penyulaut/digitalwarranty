@@ -5,10 +5,10 @@
 | Atribut | Detail |
 | :--- | :--- |
 | **Nama Produk** | Digital Warranty & Electronics Vault *(nama sementara)* |
-| **Versi Dokumen** | 1.2 (MVP - Decoupled Architecture, MongoDB) |
+| **Versi Dokumen** | 1.3 (MVP - Decoupled Architecture, MongoDB + Better Auth) |
 | **Status** | Draft |
 | **Platform** | Web App (Responsive Desktop & Mobile) |
-| **Tech Stack Utama** | React.js (Vite), Express.js, TypeScript, Tailwind CSS, `shadcn/ui`, **MongoDB (Mongoose)** |
+| **Tech Stack Utama** | React.js (Vite), Express.js, TypeScript, Tailwind CSS, `shadcn/ui`, **MongoDB (Mongoose)**, **Better Auth** |
 
 ---
 
@@ -37,7 +37,7 @@ Menyediakan brankas digital terpusat bagi pengguna untuk mencatat data alat elek
 
 ### Termasuk dalam MVP (In-Scope)
 
-* Autentikasi pengguna berbasis JWT (daftar, masuk, keluar).
+* Autentikasi pengguna berbasis **Better Auth** (Email & Password, sesi berbasis cookie aman, siap diperluas ke OAuth Google/GitHub).
 * CRUD data aset elektronik.
 * Unggah multi-file (foto produk, struk pembelian, kartu garansi dalam format gambar/PDF).
 * Kalkulasi otomatis tanggal berakhir dan status garansi.
@@ -57,18 +57,19 @@ Menyediakan brankas digital terpusat bagi pengguna untuk mencatat data alat elek
 
 ## 4. Kebutuhan Fungsional (Functional Requirements)
 
-### FR-01: Autentikasi & Manajemen Akun
+### FR-01: Autentikasi & Manajemen Akun (Better Auth)
 
-* Pengguna dapat mendaftar dan masuk menggunakan email dan password.
-* Sistem menggunakan autentikasi berbasis JWT (HTTP-Only Cookie atau Bearer Token) dengan *hashing* password menggunakan `bcrypt`.
-* Setiap pengguna hanya dapat melihat, menambah, mengubah, dan menghapus data miliknya sendiri.
+* Pengguna dapat mendaftar (`signUp.email`), masuk (`signIn.email`), dan keluar (`signOut`) menggunakan email dan password melalui **Better Auth**.
+* Manajemen sesi, *hashing* password, dan keamanan *HTTP-Only cookie* ditangani otomatis oleh Better Auth dengan adapter MongoDB.
+* Setiap request ke endpoint API terproteksi divalidasi menggunakan `auth.api.getSession()`.
+* Setiap pengguna hanya dapat melihat, menambah, mengubah, dan menghapus data miliknya sendiri (`userId` diambil dari sesi Better Auth).
 
 ### FR-02: Manajemen Aset Elektronik (CRUD)
 
 * Pengguna dapat menambahkan barang baru dengan atribut:
   * **Wajib:** Nama barang, kategori, tanggal beli, durasi garansi (dalam bulan).
   * **Opsional:** Merek, nomor model, nomor seri (SN), harga beli, nama toko/e-commerce, lokasi penyimpanan, catatan tambahan.
-* Sistem menghitung `warrantyExpiryDate` secara otomatis dari `purchaseDate + warrantyDurationMonths` (bisa melalui *Mongoose pre-save hook* atau di service layer).
+* Sistem menghitung `warrantyExpiryDate` secara otomatis dari `purchaseDate + warrantyDurationMonths` (melalui *Mongoose pre-save hook* atau di service layer).
 * Pengguna dapat mengedit dan menghapus data barang (penghapusan barang otomatis menghapus file lampiran terkait di storage).
 
 ### FR-03: Manajemen Lampiran (Foto & Dokumen)
@@ -115,7 +116,7 @@ Sistem menampilkan badge status secara dinamis berdasarkan sisa hari garansi:
 | Kategori | Spesifikasi |
 | :--- | :--- |
 | **Performa** | Waktu muat halaman utama kurang dari 2 detik; gambar dikompresi di sisi klien agar ukuran ideal di bawah 1 MB. |
-| **Keamanan** | Password di-hash dengan `bcrypt`, CORS dibatasi ke origin frontend, validasi MIME type di Multer, isolasi data per `userId` di setiap query. |
+| **Keamanan** | Autentikasi & sesi dikelola oleh Better Auth (HTTP-Only cookies, proteksi CSRF bawaan, password hashing aman), `cors` dengan `credentials: true` dibatasi ke origin frontend, validasi MIME type di Multer, serta isolasi data per `userId`. |
 | **Responsivitas** | Antarmuka nyaman digunakan di layar desktop maupun mobile (penting untuk langsung memotret struk dari ponsel). |
 | **Validasi** | Menggunakan **Zod** secara konsisten di frontend (React Hook Form) dan backend (Express middleware), diperkuat skema Mongoose. |
 
@@ -127,33 +128,34 @@ Sistem menampilkan badge status secara dinamis berdasarkan sisa hari garansi:
 | :--- | :--- | :--- |
 | **Frontend** | React.js (Vite) + TypeScript | Single Page Application (SPA) |
 | **Styling & UI** | Tailwind CSS + `shadcn/ui` | Komponen modern (Dialog, Table, Card, Form, Badge) |
-| **State & Fetching** | TanStack Query + Axios | Caching data, loading state, dan request ke API |
+| **State & Fetching** | TanStack Query + Axios (`withCredentials: true`) | Caching data, loading state, dan request ke API |
 | **Routing & Form** | React Router DOM + React Hook Form + Zod | Navigasi halaman & validasi form |
+| **Auth Client** | **`better-auth/react` (`createAuthClient`)** | Login, register, logout, dan hook `useSession()` |
 | **Backend** | Express.js + TypeScript | REST API server |
+| **Auth Server** | **Better Auth (`better-auth` + MongoDB adapter)** | Handler `/api/auth/*`, manajemen sesi, user, & account |
 | **Database & ODM** | **MongoDB (Atlas / Lokal) + Mongoose** | Penyimpanan data NoSQL berbasis dokumen |
 | **File Upload** | Multer -> Cloud Storage (Cloudinary / S3 / Supabase Storage / Lokal) | Menangani upload foto produk, struk, dan PDF |
-| **Auth** | JWT (`jsonwebtoken` + `bcrypt`) | Autentikasi pengguna |
 | **Scheduler & Email** | `node-cron` + Resend / Nodemailer | Pengecekan otomatis garansi H-30 & H-7 |
 
 ---
 
 ## 7. Struktur Database (NoSQL / MongoDB)
 
-Karena menggunakan MongoDB, **lampiran (`attachments`)** dan **riwayat servis (`serviceLogs`)** di-*embed* langsung di dalam dokumen `electronics` sebagai *sub-document array*. Ini membuat query halaman detail barang dan penghapusan data jauh lebih cepat (cukup 1 query, tanpa *join*).
+### Collection yang Dikelola Otomatis oleh Better Auth
 
-### Collection: `users`
+Better Auth menggunakan adapter MongoDB untuk membuat dan mengelola collection autentikasi secara otomatis:
+
+* **`user`**: `id`, `name`, `email`, `emailVerified`, `image`, `createdAt`, `updatedAt`
+* **`session`**: `id`, `userId`, `token`, `expiresAt`, `ipAddress`, `userAgent`, `createdAt`, `updatedAt`
+* **`account`**: `id`, `userId`, `accountId`, `providerId`, `password` (ter-hash), token OAuth (jika nanti diaktifkan)
+* **`verification`**: `id`, `identifier`, `value`, `expiresAt`
+
+> *Catatan:* Kamu tidak perlu lagi membuat `user.model.ts` manual kecuali ingin melakukan query tambahan ke collection `user` milik Better Auth.
+
+### Collection Aplikasi: `electronics`
 
 * `_id` (`ObjectId`, Primary Key)
-* `name` (`String`, required)
-* `email` (`String`, required, unique, lowercase)
-* `passwordHash` (`String`, required)
-* `createdAt` (`Date`, timestamps)
-* `updatedAt` (`Date`, timestamps)
-
-### Collection: `electronics`
-
-* `_id` (`ObjectId`, Primary Key)
-* `userId` (`ObjectId`, ref: `'User'`, required, indexed)
+* `userId` (`String` atau `ObjectId`, mengacu ke `user.id` dari Better Auth, required, indexed)
 * `name` (`String`, required)
 * `category` (`String`, required, indexed)
 * `brand` (`String`, optional)
@@ -180,37 +182,39 @@ Karena menggunakan MongoDB, **lampiran (`attachments`)** dan **riwayat servis (`
 * `createdAt` (`Date`, timestamps)
 * `updatedAt` (`Date`, timestamps)
 
-> **Catatan Index MongoDB:** Buat *compound text index* pada `name`, `brand`, `modelNumber`, dan `serialNumber` untuk pencarian cepat, serta *index* pada `{ userId: 1, warrantyExpiryDate: 1 }` untuk mempercepat dashboard dan cron job pengingat garansi.
-
 ---
 
 ## 8. Rancangan Endpoint REST API (Express.js)
 
-### Auth (`/api/auth`)
+### Auth (`/api/auth/*` — Ditangani oleh Better Auth `toNodeHandler(auth)`)
 
-* `POST /api/auth/register` — Daftar akun baru
-* `POST /api/auth/login` — Login & dapatkan JWT
-* `POST /api/auth/logout` — Logout (hapus cookie/token)
-* `GET /api/auth/me` — Ambil profil user yang sedang login
+Seluruh endpoint autentikasi otomatis tersedia tanpa perlu menulis controller manual:
 
-### Electronics (`/api/electronics`)
+* `POST /api/auth/sign-up/email` — Daftar akun baru
+* `POST /api/auth/sign-in/email` — Login & buat sesi cookie
+* `POST /api/auth/sign-out` — Logout & hapus sesi
+* `GET /api/auth/get-session` — Ambil sesi dan profil user yang sedang login
 
-* `GET /api/electronics` — Ambil daftar barang (mendukung query `?search=&category=&status=active|expiring|expired`)
-* `GET /api/electronics/summary` — Statistik untuk dashboard (total aset, nilai pembelian, jumlah garansi aktif/hampir habis)
-* `GET /api/electronics/:id` — Ambil detail 1 barang beserta lampiran & riwayat servisnya
+> *Catatan Express:* Pasang `app.all('/api/auth/*splat', toNodeHandler(auth))` (Express 5) atau `app.all('/api/auth/*', toNodeHandler(auth))` (Express 4) **sebelum** `express.json()` agar body request Better Auth tidak rusak.
+
+### Electronics (`/api/electronics` — Dilindungi `auth.middleware.ts`)
+
+* `GET /api/electronics` — Ambil daftar barang (query `?search=&category=&status=active|expiring|expired`)
+* `GET /api/electronics/summary` — Statistik dashboard
+* `GET /api/electronics/:id` — Detail 1 barang beserta lampiran & riwayat servis
 * `POST /api/electronics` — Tambah barang baru (otomatis menghitung `warrantyExpiryDate`)
 * `PATCH /api/electronics/:id` — Edit data barang
-* `DELETE /api/electronics/:id` — Hapus barang beserta file lampirannya di storage
+* `DELETE /api/electronics/:id` — Hapus barang beserta file lampiran di storage
 
 ### Attachments (`/api/electronics/:id/attachments`)
 
-* `POST /api/electronics/:id/attachments` — Upload multi-file (`multipart/form-data`) dengan field `fileType` (di-*push* ke array `attachments`)
-* `DELETE /api/electronics/:id/attachments/:attachmentId` — Hapus 1 lampiran tertentu (di-*pull* dari array `attachments` & hapus di storage)
+* `POST /api/electronics/:id/attachments` — Upload multi-file (`multipart/form-data`) dengan field `fileType`
+* `DELETE /api/electronics/:id/attachments/:attachmentId` — Hapus 1 lampiran tertentu
 
 ### Service Logs (`/api/electronics/:id/services`)
 
-* `POST /api/electronics/:id/services` — Tambah catatan riwayat servis/klaim (di-*push* ke array `serviceLogs`)
-* `DELETE /api/electronics/:id/services/:serviceId` — Hapus catatan servis (di-*pull* dari array `serviceLogs`)
+* `POST /api/electronics/:id/services` — Tambah catatan riwayat servis/klaim
+* `DELETE /api/electronics/:id/services/:serviceId` — Hapus catatan servis
 
 ---
 
@@ -230,28 +234,32 @@ electronics-vault/
 │   │   │   ├── Dashboard.tsx        # Ringkasan aset & garansi hampir habis
 │   │   │   ├── ElectronicsList.tsx  # Tabel/Grid + pencarian & filter
 │   │   │   └── ElectronicDetail.tsx # Detail, galeri foto, log servis
-│   │   ├── hooks/                   # Custom hooks (useElectronics, useAuth)
-│   │   ├── lib/                     # Konfigurasi Axios, helper format tanggal/rupiah
+│   │   ├── hooks/                   # Custom hooks (useElectronics)
+│   │   ├── lib/
+│   │   │   ├── auth-client.ts       # Konfigurasi createAuthClient() Better Auth
+│   │   │   ├── api.ts               # Konfigurasi Axios (withCredentials: true)
+│   │   │   └── utils.ts             # Helper format tanggal/rupiah & cn()
 │   │   ├── types/                   # Interface TypeScript
 │   │   ├── App.tsx
 │   │   └── main.tsx
+│   ├── .env                         # VITE_API_URL
+│   ├── .env.example
 │   ├── tailwind.config.js
 │   └── package.json
 │
 └── server/                          # Backend (Express + TS)
     ├── src/
     │   ├── config/
-    │   │   ├── db.ts                # Koneksi MongoDB (Mongoose)
+    │   │   ├── db.ts                # Koneksi MongoDB (Mongoose & MongoClient)
+    │   │   ├── auth.ts              # Konfigurasi Better Auth (mongodbAdapter)
     │   │   └── storage.ts           # Konfigurasi Cloudinary / S3 / Lokal
-    │   ├── models/                  # Mongoose Schema & Model
-    │   │   ├── user.model.ts
-    │   │   └── electronic.model.ts  # Termasuk sub-schema attachments & serviceLogs
+    │   ├── models/
+    │   │   └── electronic.model.ts  # Mongoose Schema (attachments & serviceLogs)
     │   ├── middlewares/
-    │   │   ├── auth.middleware.ts   # Verifikasi JWT
+    │   │   ├── auth.middleware.ts   # Validasi sesi via auth.api.getSession()
     │   │   ├── upload.middleware.ts # Validasi tipe & ukuran file (max 5MB)
     │   │   └── error.middleware.ts
     │   ├── modules/
-    │   │   ├── auth/                # routes, controller, service
     │   │   ├── electronics/         # routes, controller, service
     │   │   ├── attachments/         # routes, controller, service
     │   │   └── services/            # riwayat servis/klaim
@@ -259,13 +267,49 @@ electronics-vault/
     │   │   └── warrantyCron.ts      # Cron job cek H-30 & H-7 setiap pagi
     │   ├── utils/                   # Helper hitung tanggal kedaluwarsa & email
     │   └── server.ts                # Entry point Express
+    ├── .env                         # MONGODB_URI, BETTER_AUTH_SECRET, BETTER_AUTH_URL, dll.
+    ├── .env.example
     ├── tsconfig.json
     └── package.json
 ```
 
 ---
 
-## 10. User Stories Utama
+## 10. Environment Variables (`server/.env` & `client/.env`)
+
+### Backend (`server/.env`)
+
+```env
+PORT=5000
+NODE_ENV=development
+CLIENT_URL=http://localhost:5173
+
+# Database
+MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/electronics_vault?retryWrites=true&w=majority
+
+# Better Auth
+BETTER_AUTH_SECRET=ganti_dengan_string_acak_minimal_32_karakter
+BETTER_AUTH_URL=http://localhost:5000
+
+# Cloud Storage (contoh jika pakai Cloudinary)
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+
+# Email Notifikasi (contoh jika pakai Resend)
+RESEND_API_KEY=re_xxxxxxxxx
+EMAIL_FROM=noreply@yourdomain.com
+```
+
+### Frontend (`client/.env`)
+
+```env
+VITE_API_URL=http://localhost:5000
+```
+
+---
+
+## 11. User Stories Utama
 
 1. *Sebagai pengguna*, saya ingin mengunggah foto struk dan kartu garansi saat mencatat pembelian baru, sehingga saya tidak perlu menyimpan kertas fisiknya lagi.
 2. *Sebagai pengguna*, saya ingin melihat barang mana saja yang garansinya akan habis dalam 30 hari ke depan, sehingga saya bisa segera mengajukan klaim jika ada kendala.
@@ -274,7 +318,7 @@ electronics-vault/
 
 ---
 
-## 11. Metrik Keberhasilan (Success Metrics)
+## 12. Metrik Keberhasilan (Success Metrics)
 
 * Pengguna dapat menyelesaikan pencatatan 1 barang baru beserta unggah foto struk dalam waktu kurang dari 2 menit.
 * 100% file lampiran berhasil diunggah, ditampilkan dengan jelas saat di-zoom, dan terhapus bersih ketika aset dihapus.
@@ -282,9 +326,9 @@ electronics-vault/
 
 ---
 
-## 12. Roadmap Pengembangan
+## 13. Roadmap Pengembangan
 
-1. **Fase 1 (Pondasi):** Setup monorepo (`client` & `server`), konfigurasi koneksi **MongoDB + Mongoose**, dan autentikasi JWT.
+1. **Fase 1 (Pondasi):** Setup monorepo (`client` & `server`), konfigurasi koneksi **MongoDB + Mongoose**, serta integrasi **Better Auth** (server & client).
 2. **Fase 2 (Fitur Inti):** CRUD `electronics`, integrasi Multer & upload multi-file ke storage, serta kompresi gambar di frontend.
 3. **Fase 3 (UI/UX & Pelacakan):** Dashboard ringkasan dengan `shadcn/ui`, pencarian/filter, galeri *lightbox*, dan log riwayat servis.
-4. **Fase 4 (Otomatisasi & Ekstra):** Implementasi `node-cron` + email pengingat, serta potensi fitur *OCR* scan struk otomatis di versi berikutnya.
+4. **Fase 4 (Otomatisasi & Ekstra):** Implementasi `node-cron` + email pengingat, aktivasi Google OAuth di Better Auth, serta potensi fitur *OCR* scan struk otomatis di versi berikutnya.

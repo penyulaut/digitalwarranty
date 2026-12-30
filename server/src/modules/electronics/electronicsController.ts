@@ -1,47 +1,90 @@
-import { Request, Response } from "express";
+import type { RequestHandler } from "express";
 import { Electronic } from "../../models/electronicsModel";
+import { ApiError } from "../../middlewares/error.middleware";
+import { getObjectIdParam } from "../../utils/params";
+import { removeStoredAttachment } from "../attachments/attachmentService";
+import { serializeElectronic } from "./electronicsSerializer";
+import {
+  findElectronics,
+  getDashboardSummary,
+  getElectronic,
+  type WarrantyFilter,
+} from "./electronicsService";
 
-const getElectronics = async (req: Request, res: Response) => {
+const warrantyStatuses = new Set<WarrantyFilter>(["active", "expiring", "expired"]);
+
+export const listElectronics: RequestHandler = async (request, response, next) => {
   try {
-    const response = await Electronic.find();
-
-    res.status(200).json({
-      message: "Electronics fetched successfully",
-      data: response,
-    });
-  } catch (error) {
-    console.error("Error fetching electronics:", error);
-
-    res.status(500).json({
-      message: "Internal server error",
-    });
-  }
-};
-
-const addElectronics = async (req: Request, res: Response) => {
-  try {
-    const newElectronic = new Electronic(req.body);
-    const savedElectronic = await newElectronic.save();
-    const dataExists = await Electronic.exists({ _id: savedElectronic._id });
-
-    // Kalau data sudah ada
-    if (dataExists) {
-      return res.status(400).json({
-        message: "Electronic with the same ID already exists",
-      });
+    const rawStatus = request.query.status?.toString();
+    if (rawStatus && !warrantyStatuses.has(rawStatus as WarrantyFilter)) {
+      throw new ApiError(400, "Filter status garansi tidak valid.");
     }
 
-    // Data berhasil ditambahkan
-    res.status(201).json({
-      message: "Electronic added successfully",
-      data: savedElectronic,
+    const items = await findElectronics(response.locals.userId, {
+      search: request.query.search?.toString(),
+      category: request.query.category?.toString(),
+      status: rawStatus as WarrantyFilter | undefined,
     });
+    response.json({ data: items.map(serializeElectronic) });
   } catch (error) {
-    console.error("Error adding electronic:", error);
-    res.status(500).json({
-      message: "Internal server error",
-    });
+    next(error);
   }
 };
 
-export { getElectronics, addElectronics };
+export const dashboardSummary: RequestHandler = async (_request, response, next) => {
+  try {
+    response.json({ data: await getDashboardSummary(response.locals.userId) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getElectronicById: RequestHandler = async (request, response, next) => {
+  try {
+    const id = getObjectIdParam(request.params.id, "ID barang");
+    const item = await getElectronic(response.locals.userId, id);
+    response.json({ data: serializeElectronic(item) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const createElectronic: RequestHandler = async (request, response, next) => {
+  try {
+    const item = await Electronic.create({
+      ...request.body,
+      userId: response.locals.userId,
+    });
+    response.status(201).json({ data: serializeElectronic(item) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateElectronic: RequestHandler = async (request, response, next) => {
+  try {
+    const id = getObjectIdParam(request.params.id, "ID barang");
+    const item = await getElectronic(response.locals.userId, id);
+    Object.assign(item, request.body);
+    await item.save();
+    response.json({ data: serializeElectronic(item) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteElectronic: RequestHandler = async (request, response, next) => {
+  try {
+    const id = getObjectIdParam(request.params.id, "ID barang");
+    const item = await getElectronic(response.locals.userId, id);
+    await Promise.all(
+      item.attachments.map((attachment) =>
+        removeStoredAttachment(response.locals.userId, id, attachment.storageKey),
+      ),
+    );
+    await item.deleteOne();
+    response.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+};
