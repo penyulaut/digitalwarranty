@@ -1,4 +1,4 @@
-import type { IElectronic } from "../../models/electronicsModel";
+import type { IElectronic } from "../../models/electronicsModel.js";
 
 function getApiBaseUrl() {
   if (process.env.VERCEL) return "";

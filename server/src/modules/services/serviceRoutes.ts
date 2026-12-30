@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { validateBody } from "../../middlewares/validate.middleware";
-import { serviceInputSchema } from "../electronics/electronicsSchema";
-import { addServiceLog, deleteServiceLog } from "./serviceController";
+import { validateBody } from "../../middlewares/validate.middleware.js";
+import { serviceInputSchema } from "../electronics/electronicsSchema.js";
+import { addServiceLog, deleteServiceLog } from "./serviceController.js";
 
 export const serviceRoutes = Router({ mergeParams: true });
 

@@ -1,11 +1,11 @@
 import { Router } from "express";
-import { uploadAttachments } from "../../middlewares/upload.middleware";
+import { uploadAttachments } from "../../middlewares/upload.middleware.js";
 import {
   downloadElectronicAttachment,
   ensureElectronicOwned,
   removeElectronicAttachment,
   uploadElectronicAttachments,
-} from "./attachmentController";
+} from "./attachmentController.js";
 
 export const attachmentRoutes = Router({ mergeParams: true });
 

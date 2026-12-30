@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { requireAuth } from "../../middlewares/auth.middleware";
-import { validateBody } from "../../middlewares/validate.middleware";
-import { attachmentRoutes } from "../attachments/attachmentRoutes";
-import { serviceRoutes } from "../services/serviceRoutes";
+import { requireAuth } from "../../middlewares/auth.middleware.js";
+import { validateBody } from "../../middlewares/validate.middleware.js";
+import { attachmentRoutes } from "../attachments/attachmentRoutes.js";
+import { serviceRoutes } from "../services/serviceRoutes.js";
 import {
   createElectronic,
   dashboardSummary,
@@ -10,11 +10,11 @@ import {
   getElectronicById,
   listElectronics,
   updateElectronic,
-} from "./electronicsController";
+} from "./electronicsController.js";
 import {
   electronicInputSchema,
   electronicUpdateSchema,
-} from "./electronicsSchema";
+} from "./electronicsSchema.js";
 
 export const electronicsRoutes = Router();
 

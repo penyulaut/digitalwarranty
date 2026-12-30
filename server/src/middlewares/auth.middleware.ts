@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { auth } from "../config/auth";
+import { auth } from "../config/auth.js";
 
 declare global {
   namespace Express {

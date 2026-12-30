@@ -1,8 +1,8 @@
 import cron from "node-cron";
 import { ObjectId } from "mongodb";
-import { db } from "../config/db";
-import { Electronic } from "../models/electronicsModel";
-import { warrantyDateRange } from "../modules/electronics/electronicsService";
+import { db } from "../config/db.js";
+import { Electronic } from "../models/electronicsModel.js";
+import { warrantyDateRange } from "../modules/electronics/electronicsService.js";
 
 const reminderCollection = db.collection<{
   electronicId: string;

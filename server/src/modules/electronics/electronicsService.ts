@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
-import { Electronic } from "../../models/electronicsModel";
-import { ApiError } from "../../middlewares/error.middleware";
+import { Electronic } from "../../models/electronicsModel.js";
+import { ApiError } from "../../middlewares/error.middleware.js";
 
 export type WarrantyFilter = "active" | "expiring" | "expired";
 

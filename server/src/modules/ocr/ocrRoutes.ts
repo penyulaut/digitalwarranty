@@ -1,8 +1,8 @@
 import { Router } from "express";
 import multer from "multer";
-import { requireAuth } from "../../middlewares/auth.middleware";
-import { ApiError } from "../../middlewares/error.middleware";
-import { scanReceipt } from "./ocrController";
+import { requireAuth } from "../../middlewares/auth.middleware.js";
+import { ApiError } from "../../middlewares/error.middleware.js";
+import { scanReceipt } from "./ocrController.js";
 
 const ALLOWED_OCR_MIME_TYPES = new Set([
   "image/jpeg",

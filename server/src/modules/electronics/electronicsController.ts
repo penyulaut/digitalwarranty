@@ -1,15 +1,15 @@
 import type { RequestHandler } from "express";
-import { Electronic } from "../../models/electronicsModel";
-import { ApiError } from "../../middlewares/error.middleware";
-import { getObjectIdParam } from "../../utils/params";
-import { removeStoredAttachment } from "../attachments/attachmentService";
-import { serializeElectronic } from "./electronicsSerializer";
+import { Electronic } from "../../models/electronicsModel.js";
+import { ApiError } from "../../middlewares/error.middleware.js";
+import { getObjectIdParam } from "../../utils/params.js";
+import { removeStoredAttachment } from "../attachments/attachmentService.js";
+import { serializeElectronic } from "./electronicsSerializer.js";
 import {
   findElectronics,
   getDashboardSummary,
   getElectronic,
   type WarrantyFilter,
-} from "./electronicsService";
+} from "./electronicsService.js";
 
 const warrantyStatuses = new Set<WarrantyFilter>(["active", "expiring", "expired"]);
 

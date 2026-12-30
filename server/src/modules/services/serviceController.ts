@@ -1,8 +1,8 @@
 import type { RequestHandler } from "express";
-import { ApiError } from "../../middlewares/error.middleware";
-import { getObjectIdParam } from "../../utils/params";
-import { getElectronic } from "../electronics/electronicsService";
-import { serializeElectronic } from "../electronics/electronicsSerializer";
+import { ApiError } from "../../middlewares/error.middleware.js";
+import { getObjectIdParam } from "../../utils/params.js";
+import { getElectronic } from "../electronics/electronicsService.js";
+import { serializeElectronic } from "../electronics/electronicsSerializer.js";
 
 export const addServiceLog: RequestHandler = async (request, response, next) => {
   try {

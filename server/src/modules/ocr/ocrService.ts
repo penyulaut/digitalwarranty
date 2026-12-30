@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApiError } from "../../middlewares/error.middleware";
+import { ApiError } from "../../middlewares/error.middleware.js";
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 

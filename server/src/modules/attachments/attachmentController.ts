@@ -1,17 +1,17 @@
 import type { RequestHandler } from "express";
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { attachmentDirectory } from "../../middlewares/upload.middleware";
-import { ApiError } from "../../middlewares/error.middleware";
-import { getObjectIdParam } from "../../utils/params";
-import { getElectronic } from "../electronics/electronicsService";
-import { attachmentTypeSchema } from "../electronics/electronicsSchema";
-import { serializeElectronic } from "../electronics/electronicsSerializer";
+import { attachmentDirectory } from "../../middlewares/upload.middleware.js";
+import { ApiError } from "../../middlewares/error.middleware.js";
+import { getObjectIdParam } from "../../utils/params.js";
+import { getElectronic } from "../electronics/electronicsService.js";
+import { attachmentTypeSchema } from "../electronics/electronicsSchema.js";
+import { serializeElectronic } from "../electronics/electronicsSerializer.js";
 import {
   createAttachments,
   deleteAttachment,
   getAttachment,
-} from "./attachmentService";
+} from "./attachmentService.js";
 
 export const ensureElectronicOwned: RequestHandler = async (
   request,

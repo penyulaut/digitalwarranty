@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
-import { ApiError } from "../../middlewares/error.middleware";
-import { scanReceiptImage } from "./ocrService";
+import { ApiError } from "../../middlewares/error.middleware.js";
+import { scanReceiptImage } from "./ocrService.js";
 
 export const scanReceipt: RequestHandler = async (request, response, next) => {
   try {

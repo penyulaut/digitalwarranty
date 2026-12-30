@@ -1,10 +1,10 @@
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { Types } from "mongoose";
-import { attachmentDirectory } from "../../middlewares/upload.middleware";
-import { type AttachmentFileType } from "../../models/electronicsModel";
-import { ApiError } from "../../middlewares/error.middleware";
-import { getElectronic } from "../electronics/electronicsService";
+import { attachmentDirectory } from "../../middlewares/upload.middleware.js";
+import { type AttachmentFileType } from "../../models/electronicsModel.js";
+import { ApiError } from "../../middlewares/error.middleware.js";
+import { getElectronic } from "../electronics/electronicsService.js";
 
 const signatures: Record<string, (header: Buffer) => boolean> = {
   "image/jpeg": (header) =>

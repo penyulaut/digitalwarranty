@@ -1,6 +1,6 @@
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth";
-import { db } from "./db";
+import { db } from "./db.js";
 
 function normalizeOrigin(value?: string) {
   return value?.trim().replace(/\/$/, "");

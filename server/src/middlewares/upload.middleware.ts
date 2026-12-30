@@ -3,8 +3,8 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import multer from "multer";
 import type { Request } from "express";
-import { ApiError } from "./error.middleware";
-import { getObjectIdParam } from "../utils/params";
+import { ApiError } from "./error.middleware.js";
+import { getObjectIdParam } from "../utils/params.js";
 
 export const uploadDirectory = path.resolve(process.cwd(), "uploads");
 
