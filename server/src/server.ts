@@ -6,6 +6,7 @@ import { connectDB, disconnectDB } from "./config/db";
 import { errorHandler } from "./middlewares/error.middleware";
 import { startWarrantyCron } from "./jobs/warrantyCron";
 import { electronicsRoutes } from "./modules/electronics/electronicsRoutes";
+import { ocrRoutes } from "./modules/ocr/ocrRoutes";
 
 const app = express();
 const clientOrigin = (process.env.CLIENT_URL ?? "http://localhost:5173").replace(/\/$/, "");
@@ -34,6 +35,7 @@ app.all("/api/auth/*splat", authHandler);
 app.use(express.json({ limit: "1mb" }));
 app.get("/api/health", (_request, response) => response.json({ status: "ok" }));
 app.use("/api/electronics", electronicsRoutes);
+app.use("/api/ocr", ocrRoutes);
 app.use((_request, response) => {
   response.status(404).json({ message: "Endpoint tidak ditemukan." });
 });

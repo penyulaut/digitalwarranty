@@ -14,6 +14,7 @@ interface ElectronicDetailProps {
   onRemoveAttachment: (attachment: Attachment) => void
   onAddService: (event: FormEvent<HTMLFormElement>) => void
   onRemoveService: (service: ServiceLog) => void
+  onNotify: (message: string, error?: boolean) => void
 }
 
 export function ElectronicDetail({
@@ -27,6 +28,7 @@ export function ElectronicDetail({
   onRemoveAttachment,
   onAddService,
   onRemoveService,
+  onNotify,
 }: ElectronicDetailProps) {
   const [tab, setTab] = useState<DetailTab>('attachments')
   const [filter, setFilter] = useState('all')
@@ -46,6 +48,7 @@ export function ElectronicDetail({
         onRemoveService={onRemoveService}
         onEdit={onEdit}
         onDelete={onDelete}
+        onNotify={onNotify}
         isBusy={isBusy}
       />
     </Modal>

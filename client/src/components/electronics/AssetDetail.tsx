@@ -15,6 +15,9 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { Field } from "./AssetForm";
+import { ClaimPackButton } from "./ClaimPackButton";
+import { QRCodeLabel } from "./QRCodeLabel";
+import { ServiceCenterButton } from "./ServiceCenterButton";
 import {
   attachmentLabels,
   categoryArt,
@@ -94,6 +97,7 @@ export function AssetDetailContent({
   onRemoveService,
   onEdit,
   onDelete,
+  onNotify,
   isBusy = false,
 }: {
   asset: Asset;
@@ -108,6 +112,7 @@ export function AssetDetailContent({
   onRemoveService: (service: ServiceLog) => void;
   onEdit: () => void;
   onDelete: () => void;
+  onNotify: (message: string, error?: boolean) => void;
   isBusy?: boolean;
 }) {
   const [uploadType, setUploadType] = useState<AttachmentType>("receipt");
@@ -205,6 +210,8 @@ export function AssetDetailContent({
                 full
               />
             </div>
+            <ServiceCenterButton brand={asset.brand} />
+            <QRCodeLabel asset={asset} />
           </section>
           <section className="detail-panel">
             <h4>
@@ -430,7 +437,8 @@ export function AssetDetailContent({
           {asset.attachments.length} lampiran · {asset.services.length} catatan
           servis
         </span>
-        <div className="footer-right">
+        <div className="footer-right detail-actions">
+          <ClaimPackButton asset={asset} onNotify={onNotify} />
           <button
             className="button button-secondary"
             type="button"
