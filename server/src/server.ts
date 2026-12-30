@@ -1,12 +1,12 @@
 import "dotenv/config";
 import express from "express";
 import { toNodeHandler } from "better-auth/node";
-import { allowedOrigins, auth } from "./config/auth";
-import { connectDB, disconnectDB } from "./config/db";
-import { errorHandler } from "./middlewares/error.middleware";
-import { startWarrantyCron } from "./jobs/warrantyCron";
-import { electronicsRoutes } from "./modules/electronics/electronicsRoutes";
-import { ocrRoutes } from "./modules/ocr/ocrRoutes";
+import { allowedOrigins, auth } from "./config/auth.js";
+import { connectDB, disconnectDB } from "./config/db.js";
+import { errorHandler } from "./middlewares/error.middleware.js";
+import { startWarrantyCron } from "./jobs/warrantyCron.js";
+import { electronicsRoutes } from "./modules/electronics/electronicsRoutes.js";
+import { ocrRoutes } from "./modules/ocr/ocrRoutes.js";
 
 const app = express();
 const allowedOriginSet = new Set(allowedOrigins);
@@ -15,13 +15,20 @@ const port = Number(process.env.PORT ?? 5000);
 app.disable("x-powered-by");
 app.use((request, response, next) => {
   const origin = request.headers.origin;
-  const isAllowedOrigin = typeof origin === "string" && allowedOriginSet.has(origin);
+  const isAllowedOrigin =
+    typeof origin === "string" && allowedOriginSet.has(origin);
   if (isAllowedOrigin) {
     response.setHeader("Access-Control-Allow-Origin", origin);
     response.setHeader("Access-Control-Allow-Credentials", "true");
     response.setHeader("Vary", "Origin");
-    response.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-    response.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
+    response.setHeader(
+      "Access-Control-Allow-Headers",
+      "Content-Type, Authorization",
+    );
+    response.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET, POST, PATCH, DELETE, OPTIONS",
+    );
   }
   if (request.method === "OPTIONS") {
     response.sendStatus(isAllowedOrigin ? 204 : 403);
@@ -73,4 +80,3 @@ if (!process.env.VERCEL) {
 }
 
 export default app;
-
