@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import { ApiError } from "../middlewares/error.middleware";
+import { ApiError } from "../middlewares/error.middleware.js";
 
 export function getRouteParam(
   value: string | string[] | undefined,
