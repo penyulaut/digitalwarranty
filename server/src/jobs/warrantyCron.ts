@@ -107,6 +107,11 @@ async function sendForDay(daysBefore: number) {
 }
 
 export async function startWarrantyCron() {
+  if (process.env.VERCEL) {
+    console.info("Warranty reminder cron disabled on Vercel serverless runtime.");
+    return;
+  }
+
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
     console.warn("Warranty reminder job disabled: configure RESEND_API_KEY and EMAIL_FROM.");
     return;

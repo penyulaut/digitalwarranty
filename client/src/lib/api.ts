@@ -1,10 +1,16 @@
 import axios from "axios";
 
-export const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:5000")
-  .replace(/\/$/, "");
+const rawApiUrl = (import.meta.env.VITE_API_URL ?? "").trim().replace(/\/$/, "");
+
+export const API_URL = rawApiUrl;
+export const API_BASE_URL = rawApiUrl
+  ? rawApiUrl.endsWith("/api")
+    ? rawApiUrl
+    : `${rawApiUrl}/api`
+  : "/api";
 
 export const api = axios.create({
-  baseURL: `${API_URL}/api`,
+  baseURL: API_BASE_URL,
   withCredentials: true,
   headers: { Accept: "application/json" },
 });

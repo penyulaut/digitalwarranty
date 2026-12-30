@@ -19,6 +19,7 @@ import { AppSidebar } from '../components/layout/AppSidebar'
 import { AppTopbar } from '../components/layout/AppTopbar'
 import { useElectronics } from '../hooks/useElectronics'
 import { getApiErrorMessage } from '../lib/api'
+import { electronicsApi } from '../lib/electronics-api'
 import {
   compressImage,
   dateOffset,
@@ -34,6 +35,8 @@ import {
 import { assetFormSchema, serviceFormSchema } from '../lib/schemas'
 import { ElectronicDetail } from './ElectronicDetail'
 import { ElectronicsList } from './ElectronicsList'
+import { ServicesView } from './ServicesView'
+import { WarrantyView } from './WarrantyView'
 import type {
   Asset,
   Attachment,
@@ -56,6 +59,18 @@ type DialogState =
   | { type: 'edit'; assetId: string }
   | { type: 'detail'; assetId: string }
   | null
+
+function parseDetailRouteId(pathname: string): string | null {
+  const match = /^\/electronics\/([a-f0-9]{24})\/?$/i.exec(pathname)
+  return match ? match[1] : null
+}
+
+function syncDetailUrl(assetId: string | null) {
+  const targetPath = assetId ? `/electronics/${assetId}` : '/'
+  if (window.location.pathname !== targetPath) {
+    window.history.replaceState(null, '', targetPath)
+  }
+}
 
 interface DashboardUser {
   id: string
@@ -82,7 +97,10 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
       return 'light'
     }
   })
-  const [dialog, setDialog] = useState<DialogState>(null)
+  const [dialog, setDialog] = useState<DialogState>(() => {
+    const routeId = parseDetailRouteId(window.location.pathname)
+    return routeId ? { type: 'detail', assetId: routeId } : null
+  })
   const [lightboxAttachment, setLightboxAttachment] = useState<Attachment | null>(null)
   const [lightboxScale, setLightboxScale] = useState(1)
   const [draftFiles, setDraftFiles] = useState<DraftAttachment[]>([])
@@ -108,6 +126,7 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
 
   const {
     assets,
+    allAssets,
     expiringAssets,
     summary,
     isLoading,
@@ -185,14 +204,46 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
     return () => window.removeEventListener('keydown', onShortcut)
   }, [])
 
-  const currentAsset = useMemo(() => {
-    if (!dialog || dialog.type === 'add') return null
+  const dialogAssetId = dialog && dialog.type !== 'add' ? dialog.assetId : null
+  const [deepLinkAsset, setDeepLinkAsset] = useState<Asset | null>(null)
+  const localCurrentAsset = useMemo(() => {
+    if (!dialogAssetId) return null
     return (
-      assets.find((asset) => asset.id === dialog.assetId)
-      ?? expiringAssets.find((asset) => asset.id === dialog.assetId)
+      allAssets.find((asset) => asset.id === dialogAssetId)
+      ?? assets.find((asset) => asset.id === dialogAssetId)
+      ?? expiringAssets.find((asset) => asset.id === dialogAssetId)
       ?? null
     )
-  }, [assets, dialog, expiringAssets])
+  }, [allAssets, assets, dialogAssetId, expiringAssets])
+
+  const currentAsset = localCurrentAsset
+    ?? (deepLinkAsset?.id === dialogAssetId ? deepLinkAsset : null)
+
+  useEffect(() => {
+    if (dialog?.type === 'detail' || dialog?.type === 'edit') {
+      syncDetailUrl(dialog.assetId)
+    } else if (parseDetailRouteId(window.location.pathname)) {
+      syncDetailUrl(null)
+    }
+  }, [dialog])
+
+  useEffect(() => {
+    if (!dialogAssetId || localCurrentAsset) return
+    let cancelled = false
+    electronicsApi.getById(dialogAssetId)
+      .then((asset) => {
+        if (!cancelled) setDeepLinkAsset(asset)
+      })
+      .catch(() => {
+        if (cancelled) return
+        notify('Barang tidak ditemukan atau Anda tidak memiliki akses.', true)
+        syncDetailUrl(null)
+        setDialog(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [dialogAssetId, localCurrentAsset, notify])
 
   const sortedExpiring = useMemo(
     () => [...expiringAssets].sort(
@@ -329,6 +380,10 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
     }
   }
 
+  const syncDeepLink = useCallback((updated: Asset) => {
+    setDeepLinkAsset((current) => (current?.id === updated.id ? updated : current))
+  }, [])
+
   async function submitEdit(event: FormEvent<HTMLFormElement>, asset: Asset) {
     event.preventDefault()
     const form = event.currentTarget
@@ -340,7 +395,8 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
     }
 
     try {
-      await updateAsset({ id: asset.id, values: parsed.data })
+      const updated = await updateAsset({ id: asset.id, values: parsed.data })
+      syncDeepLink(updated)
       setDialog({ type: 'detail', assetId: asset.id })
       notify('Informasi barang berhasil diperbarui.')
     } catch (err) {
@@ -352,6 +408,7 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
     if (!window.confirm(`Hapus ${asset.name} beserta seluruh lampiran dan riwayat servis?`)) return
     try {
       await deleteAsset(asset.id)
+      setDeepLinkAsset((current) => (current?.id === asset.id ? null : current))
       setDialog(null)
       notify('Barang dan seluruh datanya telah dihapus.')
     } catch (err) {
@@ -371,7 +428,8 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
     }
     if (!preparedFiles.length) return
     try {
-      await uploadAttachments({ id: asset.id, type, files: preparedFiles })
+      const updated = await uploadAttachments({ id: asset.id, type, files: preparedFiles })
+      syncDeepLink(updated)
       notify(`${preparedFiles.length} lampiran berhasil diunggah.`)
     } catch (err) {
       notify(getApiErrorMessage(err), true)
@@ -381,7 +439,8 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
   async function handleRemoveAttachment(asset: Asset, attachment: Attachment) {
     if (!window.confirm(`Hapus lampiran "${attachment.name}"?`)) return
     try {
-      await removeAttachment({ assetId: asset.id, attachmentId: attachment.id })
+      const updated = await removeAttachment({ assetId: asset.id, attachmentId: attachment.id })
+      syncDeepLink(updated)
       notify('Lampiran berhasil dihapus.')
     } catch (err) {
       notify(getApiErrorMessage(err), true)
@@ -404,7 +463,7 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
       return
     }
     try {
-      await addService({
+      const updated = await addService({
         assetId: asset.id,
         service: {
           service_date: parsed.data.service_date,
@@ -413,6 +472,7 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
           service_center: parsed.data.service_center || null,
         },
       })
+      syncDeepLink(updated)
       form.reset()
       notify('Riwayat servis berhasil ditambahkan.')
     } catch (err) {
@@ -423,7 +483,8 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
   async function handleRemoveService(asset: Asset, service: ServiceLog) {
     if (!window.confirm('Hapus catatan riwayat servis ini?')) return
     try {
-      await removeService({ assetId: asset.id, serviceId: service.id })
+      const updated = await removeService({ assetId: asset.id, serviceId: service.id })
+      syncDeepLink(updated)
       notify('Riwayat servis berhasil dihapus.')
     } catch (err) {
       notify(getApiErrorMessage(err), true)
@@ -493,15 +554,6 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
         />
 
         <div className="content">
-          <section className="welcome">
-            <div>
-              <p className="eyebrow">{userDate}</p>
-              <h2>{greeting}, {firstName} <span aria-hidden="true">✦</span></h2>
-              <p>Ini ringkasan aset dan perlindungan garansi Anda.</p>
-            </div>
-            <div className="date-chip"><CalendarDays size={14} />{formatDate(dateOffset(0), { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-          </section>
-
           {error && (
             <section className="error-banner" role="alert">
               <CircleAlert size={16} />
@@ -513,55 +565,93 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
             </section>
           )}
 
-          <section className="metrics" aria-label="Ringkasan aset">
-            <MetricCard label="Total Aset" value={metrics.total.toString()} note="barang tersimpan" icon={Package} />
-            <MetricCard label="Total Nilai Pembelian" value={formatMoney(metrics.value)} note="akumulasi harga pembelian" icon={Wallet} />
-            <MetricCard label="Garansi Aktif" value={metrics.active.toString()} note="lebih dari 30 hari tersisa" icon={ShieldCheck} />
-            <MetricCard label="Hampir Habis" value={metrics.expiring.toString()} note="garansi ≤ 30 hari" icon={Timer} />
-          </section>
-
-          {view !== 'services' && (
-            <section className="notice">
-              <span className="notice-icon"><BellRing size={17} /></span>
-              <div className="notice-copy">
-                <strong>{sortedExpiring.length ? `${sortedExpiring.length} garansi akan segera berakhir` : 'Semua garansi dalam kondisi baik'}</strong>
-                <span>
-                  {sortedExpiring.length
-                    ? `${sortedExpiring[0].name} berakhir dalam ${warrantyStatus(sortedExpiring[0]).days} hari. Pastikan bukti pembelian Anda tersimpan.`
-                    : 'Belum ada barang dengan masa garansi yang akan habis dalam 30 hari.'}
-                </span>
+          {view === 'warranty' ? (
+            isLoading ? (
+              <div className="loading-state" role="status" aria-live="polite">
+                <Loader2 size={20} className="spin" />
+                <span>Memuat jadwal garansi dari server...</span>
               </div>
-              <button className="text-link notice-link" type="button" onClick={() => changeView('warranty')}>
-                Lihat semua <ArrowRight size={14} />
-              </button>
-            </section>
-          )}
-
-          {isLoading ? (
-            <div className="loading-state" role="status" aria-live="polite">
-              <Loader2 size={20} className="spin" />
-              <span>Memuat data aset dari server...</span>
-            </div>
+            ) : (
+              <WarrantyView
+                assets={allAssets}
+                search={search}
+                onSearchChange={setSearch}
+                onOpenAsset={(asset) => openDetail(asset.id)}
+              />
+            )
+          ) : view === 'services' ? (
+            isLoading ? (
+              <div className="loading-state" role="status" aria-live="polite">
+                <Loader2 size={20} className="spin" />
+                <span>Memuat riwayat servis dari server...</span>
+              </div>
+            ) : (
+              <ServicesView
+                assets={allAssets}
+                search={search}
+                isBusy={isMutating}
+                onSearchChange={setSearch}
+                onOpenAsset={(asset) => openDetail(asset.id)}
+                onRemoveService={handleRemoveService}
+              />
+            )
           ) : (
-            <ElectronicsList
-              view={view}
-              heading={heading}
-              subtitle={subtitle}
-              assets={visibleAssets}
-              totalAssets={metrics.total}
-              search={search}
-              categoryFilter={categoryFilter}
-              statusFilter={view === 'warranty' ? 'expiring' : statusFilter}
-              sortNewest={sortNewest}
-              onSearchChange={setSearch}
-              onCategoryChange={setCategoryFilter}
-              onStatusChange={(next) => {
-                setStatusFilter(next)
-                if (view === 'warranty' && next !== 'expiring') setView('dashboard')
-              }}
-              onSortChange={() => setSortNewest((current) => !current)}
-              onOpenAsset={(asset) => openDetail(asset.id)}
-            />
+            <>
+              <section className="welcome">
+                <div>
+                  <p className="eyebrow">{userDate}</p>
+                  <h2>{greeting}, {firstName} <span aria-hidden="true">✦</span></h2>
+                  <p>Ini ringkasan aset dan perlindungan garansi Anda.</p>
+                </div>
+                <div className="date-chip"><CalendarDays size={14} />{formatDate(dateOffset(0), { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+              </section>
+
+              <section className="metrics" aria-label="Ringkasan aset">
+                <MetricCard label="Total Aset" value={metrics.total.toString()} note="barang tersimpan" icon={Package} />
+                <MetricCard label="Total Nilai Pembelian" value={formatMoney(metrics.value)} note="akumulasi harga pembelian" icon={Wallet} />
+                <MetricCard label="Garansi Aktif" value={metrics.active.toString()} note="lebih dari 30 hari tersisa" icon={ShieldCheck} />
+                <MetricCard label="Hampir Habis" value={metrics.expiring.toString()} note="garansi ≤ 30 hari" icon={Timer} />
+              </section>
+
+              <section className="notice">
+                <span className="notice-icon"><BellRing size={17} /></span>
+                <div className="notice-copy">
+                  <strong>{sortedExpiring.length ? `${sortedExpiring.length} garansi akan segera berakhir` : 'Semua garansi dalam kondisi baik'}</strong>
+                  <span>
+                    {sortedExpiring.length
+                      ? `${sortedExpiring[0].name} berakhir dalam ${warrantyStatus(sortedExpiring[0]).days} hari. Pastikan bukti pembelian Anda tersimpan.`
+                      : 'Belum ada barang dengan masa garansi yang akan habis dalam 30 hari.'}
+                  </span>
+                </div>
+                <button className="text-link notice-link" type="button" onClick={() => changeView('warranty')}>
+                  Lihat semua <ArrowRight size={14} />
+                </button>
+              </section>
+
+              {isLoading ? (
+                <div className="loading-state" role="status" aria-live="polite">
+                  <Loader2 size={20} className="spin" />
+                  <span>Memuat data aset dari server...</span>
+                </div>
+              ) : (
+                <ElectronicsList
+                  view={view}
+                  heading={heading}
+                  subtitle={subtitle}
+                  assets={visibleAssets}
+                  totalAssets={metrics.total}
+                  search={search}
+                  categoryFilter={categoryFilter}
+                  statusFilter={statusFilter}
+                  sortNewest={sortNewest}
+                  onSearchChange={setSearch}
+                  onCategoryChange={setCategoryFilter}
+                  onStatusChange={setStatusFilter}
+                  onSortChange={() => setSortNewest((current) => !current)}
+                  onOpenAsset={(asset) => openDetail(asset.id)}
+                />
+              )}
+            </>
           )}
         </div>
       </main>
@@ -574,6 +664,7 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
             isSubmitting={isMutating}
             onFiles={handleDraftFiles}
             onRemoveFile={removeDraftFile}
+            onNotify={notify}
             onCancel={closeDialog}
           />
         </Modal>
@@ -585,6 +676,7 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
             asset={currentAsset}
             isSubmitting={isMutating}
             onSubmit={(event) => submitEdit(event, currentAsset)}
+            onNotify={notify}
             onCancel={() => setDialog({ type: 'detail', assetId: currentAsset.id })}
           />
         </Modal>
@@ -604,6 +696,7 @@ export function Dashboard({ user, onSignOut }: DashboardProps) {
           onRemoveAttachment={(attachment) => handleRemoveAttachment(currentAsset, attachment)}
           onAddService={(event) => submitService(event, currentAsset)}
           onRemoveService={(service) => handleRemoveService(currentAsset, service)}
+          onNotify={notify}
         />
       )}
       {lightboxAttachment && (
